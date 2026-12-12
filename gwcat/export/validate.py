@@ -1269,6 +1269,9 @@ def _xcheck_detection_cut(_fail, results, pe_attrs, sel_attrs):
         (``allow_missing_far``) -> FAIL.  That one *is* self-contradictory
         within the file: the event list is declaredly FAR-cut and declaredly
         contains events that were never tested against the cut.
+      * **The PE side records a FAR cut (``far_policy`` not ``"none"``) at a
+        ``far_max`` that is not a number** -> FAIL.  A cut at NaN keeps only
+        the events with no FAR, and would otherwise read as "no cut stated".
     """
     def _num(x):
         if x is None:
@@ -1296,6 +1299,21 @@ def _xcheck_detection_cut(_fail, results, pe_attrs, sel_attrs):
     # and the inferred rate low.  The legacy spelling stays as a fallback.
     sel_snr = _num(sel_attrs.get("significance_snr_threshold",
                                  sel_attrs.get("snr_threshold")))
+
+    # A far_policy other than "none" records that a FAR cut was applied, so a
+    # recorded far_max that is not a number is a cut at NaN (select() took one
+    # before the 2026-12-12 review): `far <= nan` dropped every event with a
+    # FAR and kept only those without one, and the file then reads like an
+    # uncut one.  A file without the far_max attr (before GW-11) is unknown,
+    # not NaN, and is left to the checks below.
+    pe_far_policy = _impl_str(pe_attrs.get("far_policy", "none"))
+    if ("far_max" in pe_attrs and np.isnan(pe_far)
+            and pe_far_policy not in ("none", "")):
+        _fail("xcheck_detection_cut",
+              f"PE far_policy={pe_far_policy!r} records a FAR cut but "
+              f"far_max={pe_attrs.get('far_max')!r} is not a number: a cut at "
+              f"NaN keeps only the events whose FAR is unknown. Re-export "
+              f"with a finite far_max, or with no FAR cut.")
 
     # An event cut on the POSTERIOR-MEDIAN SNR -- select(snr_min=...), ANDed
     # with any far_max -- has no injection-side counterpart (review 2026-10-20,

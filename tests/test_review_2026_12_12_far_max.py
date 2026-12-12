@@ -82,3 +82,35 @@ def test_to_darksirens_refuses_a_nan_far_max_and_writes_nothing(tmp_path):
         cat.to_darksirens(str(out), far_max=float("nan"),
                           allow_missing_far=True, nsamp=8, seed=0)
     assert not os.path.exists(out)
+
+
+# A file an older gwcat already wrote with a cut at NaN must not validate.
+def _raise(name, msg):
+    raise ValueError(msg)
+
+
+_NAN_CUT = {"far_max": float("nan"), "allow_missing_far": True,
+            "n_events_missing_far": 1, "snr_min": float("nan")}
+
+
+@pytest.mark.parametrize("policy", ["allow_missing", b"allow_missing",
+                                    "drop_missing", "require"])
+def test_the_validator_refuses_a_file_cut_at_nan(policy):
+    from gwcat.export.validate import _xcheck_detection_cut
+    pe = dict(_NAN_CUT, far_policy=policy)
+    with pytest.raises(ValueError, match="far_max=nan is not a number"):
+        _xcheck_detection_cut(_raise, {}, pe, {"far_threshold": 1.0})
+
+
+def test_an_uncut_file_still_only_warns():
+    """far_max=nan with far_policy='none' is the shipped name-whitelist
+    product: a cut stated on the selection side only, which warns."""
+    from gwcat.export.validate import _xcheck_detection_cut
+    for pe in (dict(_NAN_CUT, far_policy="none", allow_missing_far=False,
+                    n_events_missing_far=0),
+               # before GW-11 a FAR-cut file recorded only far_policy
+               {"far_policy": "drop_missing"}):
+        results = {}
+        with pytest.warns(UserWarning, match="stated on one side only"):
+            _xcheck_detection_cut(_raise, results, pe, {"far_threshold": 1.0})
+        assert results["xcheck_detection_cut"] is True
