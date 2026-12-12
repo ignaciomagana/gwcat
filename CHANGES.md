@@ -23,6 +23,14 @@ none of the changed paths, and their recipes give the same output.
   radiation-free cosmology and recorded as declared. The 16 written-out rows
   of the GWTC-4.1 releases (GW230518, GW230529: `Tcmb0=0.`,
   `Ode0 = 1 - Om0`) are read as before.
+- **v1 combined selection writer: shared exposure.**
+  `CombinedSelectionSet.to_darksirens` (the `gwcat selection --injections A B`
+  command) now refuses the same injection file twice and two campaigns over
+  overlapping GPS time with `OverlappingCampaignError`, as
+  `build_selection_product` already did; it summed them, so the shared
+  exposure was counted twice (mu doubled there). A pair whose overlap cannot
+  be judged (no row times, no `gps_start`/`gps_end`) warns, as in the 2.0
+  builder.
 
 ## Review fixes (2026-10-20)
 

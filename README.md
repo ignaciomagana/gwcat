@@ -626,7 +626,9 @@ combined.export("selection_bbh.h5", spin_basis="chieff_reference",
 ```
 
 The same campaign twice (by path or by content) and two campaigns over
-overlapping GPS time are refused.  The scalar `cosmology_H0` / `cosmology_Om0`
+overlapping GPS time are refused; the v1 writer `to_darksirens` (the
+`gwcat selection --injections A B` command) refuses the same path twice and
+overlapping GPS time too.  The scalar `cosmology_H0` / `cosmology_Om0`
 is the cosmology every campaign's `pdraw` used, and NaN when they differ or
 none was used (as for O3 + O4ab); read `cosmology_*_per_campaign`.
 
