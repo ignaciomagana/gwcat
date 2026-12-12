@@ -1082,17 +1082,18 @@ def fetch_and_build(
 #: 272 is the same selection measured offline on the GWOSC cumulative GWTC
 #: event table -- the latest LVK version of every event that LVK's latest
 #: release still lists as confident -- as cached on 2026-09-24: GWTC-5.0 104,
-#: GWTC-4.1 86, GWTC-2.1-confident 50, GWTC-3-confident 32 (the O1/O2 events
-#: counted under GWOSC's date-only names).  The table leaves out the events
-#: LVK demoted in a later release (GW190424_180648 and GW190909_114149), and
-#: so does the query, which lets a GWTC release's non-confident list take part
-#: in the version ordering; one live run that ignored those lists returned
-#: these two on top of 272.  It has not been re-measured against the live
-#: event-versions endpoint since.  The guard is two-sided against this
-#: number: *fewer* means an incomplete live index, *more* means entries the
-#: LVK-catalog filter did not expect to admit.  It is a warning, not an
-#: assertion: it exists to be noticed and re-baselined by whoever re-runs the
-#: query.
+#: GWTC-4.1 86, GWTC-2.1-confident 50, GWTC-3-confident 32 (the O1/O2 events,
+#: GW190412 and GW190521, which GWOSC lists under date-only names, counted
+#: once each under the timestamped names the query maps them to).  The table
+#: leaves out the events LVK demoted in a later release (GW190424_180648 and
+#: GW190909_114149), and so does the query, which lets a GWTC release's
+#: non-confident list take part in the version ordering; one live run that
+#: ignored those lists returned these two on top of 272.  It has not been
+#: re-measured against the live event-versions endpoint since.  The guard is
+#: two-sided against this number: *fewer* means an incomplete live index,
+#: *more* means entries the LVK-catalog filter did not expect to admit.  It is
+#: a warning, not an assertion: it exists to be noticed and re-baselined by
+#: whoever re-runs the query.
 _GWOSC_BBH_EXPECTED_NAMES = 272
 
 #: Cache key stem of the all-versions BBH query.  Deliberately not the stem
@@ -1332,7 +1333,17 @@ def fetch_bbh_names_gwosc(
     written under one cache key so an offline replay reconstructs the exact same
     ``names`` set via the same per-event filter logic.  A cache written by the
     earlier ``lastver=true`` query is not read (it lives under another key).
+
+    Names are returned as the store and :data:`gwcat.bbh_allowed_names.BBH_ALL`
+    spell them.  GWOSC lists the O1/O2 events, GW190412 and GW190521 under
+    date-only names (``GW150914``), which are mapped to their full GWTC names
+    (``GW150914_095045``) through
+    :data:`gwcat.population_samples.HISTORICAL_DATE_ONLY_NAMES`, the table
+    :func:`_add_historical_name_aliases` uses for the event table.  Kept as
+    GWOSC spells them, those 12 curated events matched no store row.
     """
+    from .population_samples import HISTORICAL_DATE_ONLY_NAMES
+
     offline_mode = fetch_cache.is_offline(offline)
     key = fetch_cache.gwosc_cache_key(f"{_GWOSC_BBH_CACHE_STEM}_{m2_min}")
 
@@ -1401,6 +1412,10 @@ def fetch_bbh_names_gwosc(
             name = _clean_gwosc_event_name(
                 event.get("name") or event.get("shortName") or event.get("grace_id")
             )
+            # GWOSC lists the O1/O2 events, GW190412 and GW190521 under
+            # date-only names; store rows and BBH_ALL carry the timestamped
+            # release names.
+            name = HISTORICAL_DATE_ONLY_NAMES.get(name, name)
             if not name or not _GWOSC_EVENT_NAME_RE.fullmatch(name):
                 if name:
                     dropped_names.add(name)

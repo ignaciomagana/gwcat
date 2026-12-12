@@ -133,7 +133,9 @@ versions from an LVK GWTC catalog count, and the highest of them decides: the
 event is kept when that version is in a confident list and its
 `mass_2_source` exceeds `m2_min` (3 M⊙). An event LVK later moved to a
 marginal or auxiliary list (GW190424_180648, GW190909_114149) stays out, and
-the curated non-BBH exclusions are removed. Offline it falls back to `BBH_ALL`
+the curated non-BBH exclusions are removed. Names come back as the store
+spells them: GWOSC's date-only names of the O1/O2 events, GW190412 and
+GW190521 are mapped to their full GWTC names. Offline it falls back to `BBH_ALL`
 with a warning; `require_live=True` refuses instead, and
 `fetch_bbh_list_with_source()` says which list you got.
 `get_bbh_allowed_names()` replaces the curated list with a live one only when
@@ -1337,8 +1339,9 @@ only, and is insensitive to the cosmology, so it cannot catch a wrong one.
 
 - **FAR / p_astro** are not in per-event PE files.  `build_store` auto-fetches
   them from GWOSC (requires network).  Pass `event_table={}` or `--no-event-table`
-  to skip.  Use `allowed_names` / `fetch_bbh_list()` instead of FAR cuts for
-  BBH selection — this is more robust and does not depend on the event table.
+  to skip.  Use `allowed_names=BBH_ALL` instead of FAR cuts for BBH selection
+  (`fetch_bbh_list()` is a candidate list with no FAR cut, not the population
+  sample) — this is more robust and does not depend on the event table.
 
   > **Fixed 2026-08-12 (GW-15a).** The GWOSC parser read a
   > `parameters[<pipeline>]` sub-dict the event API does not return, so **every**
