@@ -330,6 +330,10 @@ def build_pe_product(cat, *, spin_basis=DEFAULT_PARAMETER_SPACE,
     reproduces -- and ``spin_ceiling_cut_order`` records which applies.  The
     draw then sees only the kept samples, so ``replace="auto"`` resamples with replacement exactly when
     fewer than ``nsamp`` remain.  Off by default: the default draw is unchanged.
+    Under the cut the component basis does not apply a combined set's
+    per-sample ceilings (:mod:`gwcat.mixed_spin_prior`): every row is cut to
+    the event's declared ceiling, so each is a sample under that one box, and
+    the export divides every row by it, exactly as for a store without them.
 
     The samples above the ceiling are COUNTED with or without the cut (the
     count reads ``a_1``/``a_2`` but calls no rng): ``n_above_spin_ceiling_raw``
@@ -526,11 +530,18 @@ def build_pe_product(cat, *, spin_basis=DEFAULT_PARAMETER_SPACE,
     # U(0, 1).  The component basis divides each sample by its own box; the
     # projection bases keep the event's declared ceiling, as before.  Read
     # after the draw, like every column, so the rng stream is untouched.
+    # Not under drop_spin_above_ceiling: the GW-40c cut removes every raw row
+    # above the event's declared ceiling, so each surviving row is a posterior
+    # sample under U(0, declared)^2 -- the SEOBNRv4PHM ones included -- and the
+    # one declared box is exact (the cut and the density use one ceiling).
+    # That needs the declared ceiling at or below every row's own, as on the
+    # annotated O3 C01:Mixed rows (declared 0.99; own 0.99 and 1).
     has_ps_amax = all(p in sub._param_index for p in PER_SAMPLE_AMAX_PARAMS)
     ps_amax_avail = ((sub.param_available(PER_SAMPLE_AMAX_PARAMS[0])
                       & sub.param_available(PER_SAMPLE_AMAX_PARAMS[1]))
                      if has_ps_amax else np.zeros(sub.n_events, dtype=bool))
-    use_ps_amax = spin_basis == "component" and forced_amax is None
+    use_ps_amax = (spin_basis == "component" and forced_amax is None
+                   and not drop_spin_above_ceiling)
 
     def _read_plan(e):
         """The columns event ``e`` will actually be asked for."""
@@ -1266,8 +1277,10 @@ def build_pe_product(cat, *, spin_basis=DEFAULT_PARAMETER_SPACE,
             f"{int(np.sum(ps_amax_avail))} selected event(s) carry per-sample "
             f"spin ceilings of their constituent analyses (combined sets whose "
             f"constituents were sampled under different spin priors); only "
-            f"the component basis applies them, so this export divides each "
-            f"of those events by one ceiling, as before.")
+            f"the component basis applies them, and not with "
+            f"drop_spin_above_ceiling=True (every row is then cut to the "
+            f"event's declared ceiling, so its one box is exact), so this "
+            f"export divides each of those events by one ceiling, as before.")
 
     # ── Spin-basis-specific step (columns + p_pe spin factor) ───────────────
     spin_attrs: dict = {}

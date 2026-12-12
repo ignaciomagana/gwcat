@@ -155,7 +155,9 @@ def build_parser() -> argparse.ArgumentParser:
         "annotate-spin-priors",
         help="Copy a store with each combined (Mixed) row's per-sample spin "
              "ceilings added from its release file: every sample is divided "
-             "by its own analysis's spin prior in a component-basis export. "
+             "by its own analysis's spin prior in a component-basis export "
+             "(not with --drop-spin-above-ceiling, which cuts every sample to "
+             "the event's declared ceiling, so its one box is exact). "
              "Exits 2 (the new store still written) when a requested combined "
              "row is left unresolved.")
     p_ann.add_argument("store", help="The store.h5 to read (never modified).")
