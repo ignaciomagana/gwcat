@@ -370,12 +370,13 @@ gwcat validate --strict pe.h5 sel.h5 --spin-prior-allow-list allow.txt
     relative against an independent mpmath quadrature on 5,365 points spanning
     q = 1e-8 ... 1, chi_eff = 0, every kink and |chi_eff| -> amax; ~3 s for
     3.6M rows.  The legacy 200 x 2000 bilinear table (`ChiEffPrior`) was up to
-    ~1e-2 off in ln p (4.2e-3 relative on the 259-event PE);
+    ~1e-2 off in ln p (up to 7.0e-3 on the 4096-row 259-event PE);
   * the `UniformSourceFrame` / `UniformComovingVolume` distance prior at the
     row's resolved cosmology, normalised over the declared `[dmin, dmax]`, from
     Gauss-Legendre cosmology integrals and a Newton `z(dL)` (no table):
     <= 1.4e-15 relative against mpmath.  The legacy bilby object interpolates a
-    1000-point grid (ln-shape error up to 3.4e-3 on the 259-event PE).
+    1000-point grid (ln-shape error up to 7.4e-3 on the 4096-row 259-event PE,
+    4.4e-2 over GW230814_230901's raw samples).
 
   Products record `chi_eff_prior_impl` (`exact` / `grid`) with
   `chi_eff_prior_method`, and `dL_prior_impl` per store row (PE attr

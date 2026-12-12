@@ -16,7 +16,8 @@ vanishes for ``|chi| >= A_1 + A_2`` (``= amax`` when both bodies share one).
 
 Evaluation.  :class:`gwcat.spin.ChiEffPrior` tabulates (*) on a 200 x 2000
 (q, chi_eff) grid and interpolates bilinearly; that is off by up to ~1e-2 in
-ln p (4.2e-3 relative on the 259-event PE, median ~2e-4) and the error enters
+ln p (up to 7.0e-3 on the 4096-row 259-event PE, median ~2e-4; the 4000-point
+convolution behind the table nodes gives most of it) and the error enters
 every exported ``p_pe`` and ``pdraw``.  This module evaluates (*) to ~1e-14 relative instead, from a closed
 form assembled so that it never cancels:
 

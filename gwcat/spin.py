@@ -19,8 +19,9 @@ Two implementations (GW-40i), selected by ``impl``:
   independent mpmath quadrature everywhere on the support.
 * ``"grid"`` (LEGACY): :class:`ChiEffPrior`, which precomputes p(χ_eff | q, amax)
   on a 200 x 2000 (q, χ_eff) grid and interpolates bilinearly -- up to ~1e-2 in
-  ln p on isotropic draws at q >= 0.05 (4.2e-3 relative on the 259-event PE;
-  median ~2e-4), and far worse near the support edge and at q < 0.05, which
+  ln p on isotropic draws at q >= 0.05 (up to 7.0e-3 on the 4096-row 259-event
+  PE, median 1.8e-4 per row; 1.05e-2 on O3a selection rows), and far worse
+  near the support edge and at q < 0.05, which
   the grid clamps.  Kept, bit-for-bit, only to reproduce products
   built before GW-40i (the v1 regression, darksirens' port); it must be asked
   for explicitly.
@@ -337,7 +338,7 @@ def resolve_chi_eff_prior_impl(impl=None) -> str:
     """``impl`` itself, or the current scoped default when ``None``.
 
     Anything but ``"exact"``/``"grid"`` raises: there is no silent fallback
-    between two densities that differ by up to 4e-3.
+    between two densities that differ by up to ~1e-2.
     """
     if impl is None:
         impl = _IMPL_VAR.get()

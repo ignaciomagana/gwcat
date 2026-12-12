@@ -1477,7 +1477,7 @@ def _xcheck_chi_eff_prior_impl(_fail, results, pe_attrs, sel_attrs, *,
     The chi_eff factor of a chieff-type pair is the same analytic prior on both
     sides; GW-40i made it exact and kept the interpolated table only as a
     legacy option.  A pair built with different implementations does not
-    divide out one density: the exact and grid values differ by up to 4e-3
+    divide out one density: the exact and grid values differ by up to ~1e-2
     relative, chi_eff-dependently, so the mismatch does not cancel.
 
     Both sides recording ``chi_eff_prior_impl`` and disagreeing -> FAIL.  One
@@ -1497,7 +1497,7 @@ def _xcheck_chi_eff_prior_impl(_fail, results, pe_attrs, sel_attrs, *,
                   f"PE chi_eff_prior_impl={pe_impl!r} but selection "
                   f"chi_eff_prior_impl={sel_impl!r}: p_pe and pdraw carry "
                   f"different chi_eff densities (the legacy grid is up to "
-                  f"4e-3 off the exact prior, chi_eff-dependently, so the "
+                  f"~1e-2 off the exact prior, chi_eff-dependently, so the "
                   f"difference does not cancel). Rebuild both with the same "
                   f"implementation (--legacy-grid-priors on both or neither).")
     elif (pe_impl is None) != (sel_impl is None):

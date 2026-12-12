@@ -229,7 +229,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_export.add_argument("--legacy-grid-priors", action="store_true",
                           help="Multiply p_pe by the pre-GW-40i chi_eff prior "
                                "(bilinear interpolation of a 200x2000 table, "
-                               "up to 4e-3 off) instead of the exact closed "
+                               "up to ~1e-2 off) instead of the exact closed "
                                "form. For reproducing products built before "
                                "GW-40i only (the v1 regression); recorded as "
                                "chi_eff_prior_impl='grid'.")
@@ -334,7 +334,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pe.add_argument("--legacy-grid-priors", action="store_true",
                       help="Multiply p_pe by the pre-GW-40i chi_eff prior "
                            "(bilinear interpolation of a 200x2000 table, up "
-                           "to 4e-3 off) instead of the exact closed form. "
+                           "to ~1e-2 off) instead of the exact closed form. "
                            "For reproducing products built before GW-40i only "
                            "(the v1 regression); recorded as "
                            "chi_eff_prior_impl='grid'. The distance prior is "
@@ -434,7 +434,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Multiply pdraw (chieff / chieff_reference / "
                              "chieff_chip bases) by the pre-GW-40i chi_eff "
                              "prior (bilinear interpolation of a 200x2000 "
-                             "table, up to 4e-3 off) instead of the exact "
+                             "table, up to ~1e-2 off) instead of the exact "
                              "closed form. For reproducing products built "
                              "before GW-40i only; recorded as "
                              "chi_eff_prior_impl='grid'.")

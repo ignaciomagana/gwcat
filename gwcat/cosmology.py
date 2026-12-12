@@ -44,8 +44,11 @@ the same untruncated formula).
 
 The two older implementations are LEGACY, kept only to reproduce products built
 before GW-40i: ``"bilby"`` (bilby's own object, which interpolates its density
-from a 1000-point grid across ``[dmin, dmax]`` -- up to 3.4e-3 off in ln-shape
-against the exact density) and ``"astropy"`` (a 4000-point interpolated
+from a 1000-point grid across ``[dmin, dmax]`` -- off in ln-shape against the
+exact density by up to 7.4e-3 on the exported 259-event PE rows
+(GW230814_230901, ``[10, 1e4]`` Mpc) and 4.4e-2 over that label's raw samples;
+the error grows roughly as ``(h / dL)**2 / 4``, ``h = (dmax - dmin) / 1000``,
+toward small ``dL``) and ``"astropy"`` (a 4000-point interpolated
 fallback).  ``impl="auto"`` is the pre-GW-40i default and means "bilby, else
 astropy".  bilby and the astropy fallback do NOT agree to machine precision
 (they differ by ~3% at the low-distance end, and by far more below ~10 Mpc,
