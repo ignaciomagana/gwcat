@@ -1146,7 +1146,7 @@ Cosmology provenance written to every PE export:
 | `cosmology_override_used` | `True` iff a `cosmology=(H0,Om0)` override was passed |
 | `cosmology_per_event_varies` | `True` iff the exported events span >1 cosmology |
 | `cosmology_H0_per_event` / `cosmology_Om0_per_event` | per-event arrays aligned with `event_names` |
-| `pe_cosmology_H0` / `pe_cosmology_Om0` | scalar (override, or first event) for legacy consumers |
+| `pe_cosmology_H0` / `pe_cosmology_Om0` | scalar (override, or the first exported event's) for legacy consumers |
 | `source_frame_under_recorded_cosmology` | `True`: source masses/redshift use the recorded cosmology |
 
 The dL→z inverter (`gwcat.cosmology.z_of_dL`) also **never silently clips**

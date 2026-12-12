@@ -50,6 +50,15 @@ none of the changed paths, and their recipes give the same output.
   pair). Every count and name list is now of events; under
   `allow_missing_far` it is taken after the policy and the per-set cuts. On a
   store with one row per event the value is unchanged.
+- **v1 PE writer (`to_darksirens`): the 2.0 builder's two resampling
+  fixes.** `pe_cosmology_H0` / `pe_cosmology_Om0` are the first EXPORTED
+  event's cosmology; they were the first selected event's, which describes no
+  event in the file when that event is not exported (no rows, all above
+  `z_max`, too few samples with `replace=False`). A forced `replace=True` draw
+  is recorded (`resampled_with_replacement`,
+  `n_events_resampled_with_replacement`, `n_samples_available_per_event`, and
+  the warning); only an undersampled event was. `replace="auto"` exports, and
+  exports whose first selected event is exported, are unchanged.
 
 ## Review fixes (2026-10-20)
 

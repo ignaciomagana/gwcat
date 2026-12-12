@@ -168,3 +168,61 @@ def test_missing_far_counts_only_events_the_view_keeps(tmp_path):
     assert sub.selection_spec.n_missing_far == 0
     assert sub.selection_spec.to_attrs()["n_events_missing_far"] == 0
     assert not any("allow_missing_far" in str(r.message) for r in rec)
+
+
+# ==========================================================================
+# The v1 writer: scalar PE cosmology and forced replacement draws
+# ==========================================================================
+# Both were fixed in the 2.0 builder only.  pe_cosmology_H0/Om0 were set from
+# the first SELECTED event before the sampling loop, so a first event that is
+# not exported left a scalar describing no event in the file; and a forced
+# replace=True draw was recorded as no replacement.
+def _set_cosmology(path, rows_cosmo):
+    with h5py.File(path, "r+") as f:
+        f["meta/dL_prior_H0"][...] = [c[0] for c in rows_cosmo]
+        f["meta/dL_prior_Om0"][...] = [c[1] for c in rows_cosmo]
+    return path
+
+
+def test_v1_scalar_pe_cosmology_is_an_exported_events_cosmology(tmp_path):
+    # A has too few samples for nsamp under replace=False and is skipped.
+    store = _store(tmp_path, [_row(A, n=20), _row(B, n=400),
+                              _row(C, n=400)])
+    _set_cosmology(store, [(67.74, 0.3089), (70.5, 0.30), (70.5, 0.30)])
+    out = tmp_path / "v1.h5"
+    with pytest.warns(UserWarning, match="Skipping"):
+        GWCatalog(store).to_darksirens(str(out), nsamp=100, seed=0,
+                                       replace=False)
+    with h5py.File(out, "r") as f:
+        assert [x.decode() if isinstance(x, bytes) else str(x)
+                for x in f.attrs["event_names"]] == [B, C]
+        assert f.attrs["cosmology_H0_per_event"].tolist() == [70.5, 70.5]
+        assert bool(f.attrs["cosmology_per_event_varies"]) is False
+        assert float(f.attrs["pe_cosmology_H0"]) == 70.5
+        assert float(f.attrs["pe_cosmology_Om0"]) == 0.30
+
+
+def test_v1_forced_replacement_is_recorded(tmp_path):
+    store = _store(tmp_path, [_row(A, n=400)])
+    out = tmp_path / "v1.h5"
+    with pytest.warns(UserWarning, match="WITH replacement"):
+        GWCatalog(store).to_darksirens(str(out), nsamp=100, seed=0,
+                                       cosmology=_COSMO, replace=True)
+    with h5py.File(out, "r") as f:
+        assert int(f.attrs["n_unique_samples_per_event"][0]) < 100
+        assert bool(f.attrs["resampled_with_replacement"]) is True
+        assert int(f.attrs["n_events_resampled_with_replacement"]) == 1
+        assert f.attrs["n_samples_available_per_event"].tolist() == [400]
+    # replace="auto" on an event with enough samples draws without
+    # replacement and records none, as before.
+    out2 = tmp_path / "v1_auto.h5"
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter("always")
+        GWCatalog(store).to_darksirens(str(out2), nsamp=100, seed=0,
+                                       cosmology=_COSMO)
+    assert not any("WITH replacement" in str(r.message) for r in rec)
+    with h5py.File(out2, "r") as f:
+        assert int(f.attrs["n_unique_samples_per_event"][0]) == 100
+        assert bool(f.attrs["resampled_with_replacement"]) is False
+        assert int(f.attrs["n_events_resampled_with_replacement"]) == 0
+        assert "n_samples_available_per_event" not in f.attrs

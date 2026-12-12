@@ -1855,9 +1855,10 @@ class GWCatalog:
         # cosmology=None  -> each event uses ITS OWN stored PE cosmology
         #                    (meta/dL_prior_H0, meta/dL_prior_Om0).
         # cosmology=(H0,Om0) -> that single override is applied to EVERY event.
-        # The first selected event's cosmology is kept as the scalar
-        # pe_cosmology_H0/Om0 for backward compatibility, but the authoritative
-        # record in per-event mode is the per-event array written to attrs.
+        # The first EXPORTED event's cosmology is kept as the scalar
+        # pe_cosmology_H0/Om0 for backward compatibility (set after the
+        # sampling loop), but the authoritative record in per-event mode is the
+        # per-event array written to attrs.
         sel_idx = np.asarray(sub._sel)
         have_cosmo_cols = ("dL_prior_H0" in sub.meta
                            and "dL_prior_Om0" in sub.meta)
@@ -1887,8 +1888,6 @@ class GWCatalog:
                     f"have no stored PE cosmology (dL_prior_H0/dL_prior_Om0 is "
                     f"NaN): {bad_names}. Pass an explicit cosmology=(H0, Om0) "
                     f"override to apply one cosmology to all events.")
-            pe_H0 = float(per_event_H0[0]) if sub.n_events else float("nan")
-            pe_Om0 = float(per_event_Om0[0]) if sub.n_events else float("nan")
 
         # Per-event cosmology objects, built once per unique (H0, Om0) pair.
         _cosmo_cache: dict = {}
@@ -2059,7 +2058,11 @@ class GWCatalog:
             # meant to flag the event as unusable.
             n_unique_per_event.append(int(np.unique(idx_orig).size))
             n_available_per_event.append(int(n_kept))
-            if rep and n_kept < nsamp:
+            # Every draw WITH replacement, not only an undersampled one: a
+            # forced replace=True bootstraps an event that has enough samples
+            # too, and its rows repeat just the same (review 2026-12-12; the
+            # 2.0 builder's Low 64).
+            if rep:
                 upsampled_events.append(str(sub.event_names[e]))
 
             m1 = per["mass_1"][e][idx_orig]
@@ -2132,6 +2135,12 @@ class GWCatalog:
         kept_Om0_arr = np.asarray(kept_Om0, dtype=float)
         cosmology_per_event_varies = bool(
             nobs > 1 and (np.ptp(kept_H0_arr) > 0 or np.ptp(kept_Om0_arr) > 0))
+        # The scalar PE cosmology (review 2026-12-12; the 2.0 builder's Medium
+        # 7): the first EXPORTED event's, not the first selected one's, which
+        # describes no event in the file when that event was not exported (no
+        # rows, all above z_max, too few samples with replace=False).
+        if cosmology is None:
+            pe_H0, pe_Om0 = float(kept_H0_arr[0]), float(kept_Om0_arr[0])
 
         # Apply the 1-D chi_eff prior to p_pe (Mode A default: "include").
         # In "exclude" mode the exported p_pe carries no chi_eff prior factor
@@ -2266,9 +2275,9 @@ class GWCatalog:
 
         if upsampled_events:
             warnings.warn(
-                f"{len(upsampled_events)} event(s) had fewer than nsamp="
-                f"{nsamp} samples and were bootstrapped WITH replacement, so "
-                f"their rows repeat: {upsampled_events[:5]}"
+                f"{len(upsampled_events)} event(s) were bootstrapped WITH "
+                f"replacement (fewer than nsamp={nsamp} samples, or "
+                f"replace=True), so their rows repeat: {upsampled_events[:5]}"
                 + (" ..." if len(upsampled_events) > 5 else "")
                 + ". Any per-event effective-sample-size computed from these "
                   "rows is overestimated by the duplication factor -- read "
