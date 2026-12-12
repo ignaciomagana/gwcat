@@ -42,6 +42,14 @@ none of the changed paths, and their recipes give the same output.
   starts from the unfiltered catalog, is unchanged. The gwcat2 validation
   summary records the view's effective policy and approximant, as the file's
   attrs do, instead of the keyword.
+- **Catalog: `n_events_missing_far` counts events the view keeps.** It
+  counted store rows without a FAR before the waveform policy chose, so an
+  event with three sample sets counted three times, and an event whose chosen
+  set then failed a per-set cut (`source_class`, `snr_min`, ...) was counted
+  although the view does not hold it (the validator then refused a valid
+  pair). Every count and name list is now of events; under
+  `allow_missing_far` it is taken after the policy and the per-set cuts. On a
+  store with one row per event the value is unchanged.
 
 ## Review fixes (2026-10-20)
 

@@ -1119,7 +1119,12 @@ class GWCatalog:
             # Events passing every other filter and in the current selection.
             candidates = m & in_scope
             missing_mask = candidates & ~fa
-            n_missing_far = int(missing_mask.sum())
+            # EVENTS, not store rows: an event holds one row per sample set
+            # (review 2026-12-12).  Under allow_missing the count is redone
+            # below, on the events the view keeps.
+            missing_names = sorted({str(n) for n in
+                                    self.names[missing_mask].tolist()})
+            n_missing_far = len(missing_names)
             below = np.zeros(len(self.names), dtype=bool)
             below[fa] = far[fa] <= far_max
             # The PE cut is inclusive while every injection mask is strict
@@ -1151,17 +1156,12 @@ class GWCatalog:
                     raise ValueError(
                         f"require_far=True but {n_missing_far} selected event(s) "
                         f"have no FAR (far_available=False): "
-                        f"{sorted(self.names[missing_mask].tolist())}. "
+                        f"{missing_names}. "
                         f"Pass allow_missing_far=True to keep them instead.")
                 m &= below
                 m_evt &= below
                 far_policy = "require"
             elif allow_missing_far:
-                if n_missing_far > 0:
-                    warnings.warn(
-                        f"allow_missing_far=True: keeping {n_missing_far} "
-                        f"event(s) with missing FAR through the far_max cut: "
-                        f"{sorted(self.names[missing_mask].tolist())}")
                 m &= (below | ~fa)
                 m_evt &= (below | ~fa)
                 far_policy = "allow_missing"
@@ -1171,7 +1171,7 @@ class GWCatalog:
                         f"far_max cut dropped {n_missing_far} event(s) with "
                         f"missing FAR (far_available=False); pass "
                         f"allow_missing_far=True to keep them or require_far=True "
-                        f"to fail loudly: {sorted(self.names[missing_mask].tolist())}")
+                        f"to fail loudly: {missing_names}")
                 m &= below
                 m_evt &= below
                 far_policy = "drop_missing"
@@ -1339,6 +1339,22 @@ class GWCatalog:
             kept_names = self.names[kept] if kept.size else self.names[:0]
             homogeneous = bool(homogeneous) or (
                 len(set(kept_names.tolist())) == kept.size)
+
+        if far_policy == "allow_missing":
+            # The events this view KEEPS without a FAR, counted after the
+            # waveform policy chose and the per-sample-set cuts ran (review
+            # 2026-12-12): counting candidate rows before the policy counted an
+            # event once per sample set, and counted one whose chosen set a
+            # per-set cut then dropped.
+            fa_k = self._far_available_mask()[kept]
+            missing_names = sorted({str(n) for n in
+                                    self.names[kept[~fa_k]].tolist()})
+            n_missing_far = len(missing_names)
+            if n_missing_far:
+                warnings.warn(
+                    f"allow_missing_far=True: keeping {n_missing_far} "
+                    f"event(s) with missing FAR through the far_max cut: "
+                    f"{missing_names}")
 
         if snr_nan_rows is not None and snr_nan_rows.any():
             # Events the SNR cut dropped because the SNR of the set that
