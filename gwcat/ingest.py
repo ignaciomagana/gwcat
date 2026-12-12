@@ -1783,7 +1783,11 @@ def resolve_spin_prior_full(analysis, analyses, priors, a1_samples,
 
     def _find(an):
         node = _node(an)
-        if not node:
+        # An aligned-spin group (chi_1/chi_2, no a_1/a_2) declares no
+        # isotropic magnitude prior, whatever tilt keys it also carries
+        # (GW230518_125908's NSBH labels add DeltaFunction(peak=0) tilts).
+        if not node or (("chi_1" in node or "chi_2" in node)
+                        and "a_1" not in node and "a_2" not in node):
             return None
         found = {k: node[k] for k in ("a_1", "a_2", "tilt_1", "tilt_2")
                  if k in node}

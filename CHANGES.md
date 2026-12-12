@@ -1,5 +1,20 @@
 # Changes
 
+## Review fixes (2026-12-12)
+
+A review of gwcat at 28eed85 on 2026-12-12 confirmed findings in ingest, the
+selection writers and the catalog layer; the ones fixed here are listed below.
+No production product changes: the production PE and selection exports take
+none of the changed paths, and their recipes give the same output.
+
+- **Ingest: an aligned-spin label that also declares tilts.** A label whose
+  analytic group declares `chi_1`/`chi_2` as bilby `AlignedSpin` and also
+  `tilt_1`/`tilt_2` (GW230518_125908's two NSBH LowSpin labels, with
+  `DeltaFunction(peak=0)` tilts) now gets its own `AlignedSpin` ceilings,
+  (0.5, 0.05) and (0.9, 0.05), with kind `aligned_spin`. It used to get
+  (0.99, 0.99) with kind `unrecognized`, recorded as `own_analytic`, and it
+  counted as a sibling a Mixed label could borrow from.
+
 ## Review fixes (2026-10-20)
 
 A review of gwcat at 3ba1dbf on 2026-10-20 confirmed 144 findings. They were
