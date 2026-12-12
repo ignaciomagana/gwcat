@@ -501,6 +501,8 @@ sub = cat.select(event_list="my_events.txt")      # one name per line, # comment
 sub = cat.select(event_list=["GW150914", "GW170817"])
 
 # --- Missing-FAR policy on far_max cuts ---
+# far_max must be finite and > 0 (None = no FAR cut): NaN, inf, 0 or a
+# negative value raises, as --far-max refuses them on the command line.
 # Public metadata may not expose FAR; far_available=False is a valid state.
 sub = cat.select(far_max=1.0, allow_missing_far=True)  # keep, warn, record
 sub = cat.select(far_max=1.0, require_far=True)        # fail loudly if any FAR missing
