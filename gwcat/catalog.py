@@ -802,7 +802,7 @@ class GWCatalog:
                sky_area_max=None, names=None, allowed_names=None,
                allowed_names_authoritative=True, source_class=None,
                event_list=None, allow_missing_far=False, require_far=False,
-               waveform_policy="preferred", approximant=None,
+               waveform_policy=None, approximant=None,
                sample_set_map=None, nrsur_q_rule=None,
                nrsur_q_rule_substitute=False,
                allow_unpaired_point_estimate_cuts=False):
@@ -842,10 +842,15 @@ class GWCatalog:
         Waveform / sample-set policy (PR 6)
         -----------------------------------
         waveform_policy : {"preferred", "mixed-first", "strict-approximant", \
-"all"}
+"all", "event-map"} or None
             Resolve which sample set represents each event AFTER the metadata
             cuts above.  Guarantees one sample set per event unless
-            ``"all"``.  ``"preferred"`` (default) uses the ``is_preferred`` /
+            ``"all"``.  ``None`` (default) asks for no policy of its own:
+            ``"preferred"`` on an unfiltered catalog, the view's own policy on
+            a view ``select()`` already returned.  An explicit policy
+            re-chooses on a view under ``"all"``, and is refused on a view a
+            different policy resolved when its events have other sample sets
+            in the store.  ``"preferred"`` uses the ``is_preferred`` /
             ``priority_rank`` meta columns; ``"mixed-first"`` prefers an
             ``is_mixed`` set; ``"strict-approximant"`` requires ``approximant``
             for every event (failing loudly otherwise); ``"all"`` keeps every
@@ -1214,6 +1219,12 @@ class GWCatalog:
         sel = np.nonzero(cand)[0]
         from .waveform_policy import (resolve_policy, resolve_event_map,
                                       load_sample_set_map, WAVEFORM_POLICIES)
+        # None = no policy requested.  It used to be spelled "preferred", the
+        # most common explicit policy, so an explicit "preferred" on a view
+        # under "all" kept every sample set (review 2026-12-12).
+        inherit = waveform_policy is None
+        if inherit:
+            waveform_policy = "preferred"
         map_report = None
         map_digest = None
         if sample_set_map is not None and waveform_policy == "event-map":
@@ -1222,9 +1233,9 @@ class GWCatalog:
 
         # ── A chained view keeps the sample sets its policy chose ────────────
         # (review 2026-10-20).  The exporters re-select with their own default
-        # waveform_policy="preferred", and a second select() used to overwrite
-        # the view's policy with whatever it was passed: the rows stayed the
-        # ones the first policy chose, while the file recorded
+        # waveform_policy (then "preferred", now None), and a second select()
+        # used to overwrite the view's policy with whatever it was passed: the
+        # rows stayed the ones the first policy chose, while the file recorded
         # waveform_policy='preferred', an empty map hash, no substitutions and
         # reasons 'preferred:single_sample_set'.  Now a call that asks for no
         # policy of its own (or for the view's own) inherits the view's
@@ -1240,7 +1251,7 @@ class GWCatalog:
             or (sample_set_map is None and nrsur_q_rule is None)))
         view_resolved = (self._selection_reasons is not None) and well_formed
         view_policy = self._waveform_policy
-        default_call = (waveform_policy == "preferred" and approximant is None
+        default_call = (inherit and approximant is None
                         and sample_set_map is None and nrsur_q_rule is None
                         and not nrsur_q_rule_substitute)
         same_as_view = (
@@ -1600,7 +1611,7 @@ class GWCatalog:
                       allowed_names_authoritative=True,
                       source_class=None, event_list=None,
                       allow_missing_far=False, require_far=False,
-                      waveform_policy="preferred", approximant=None,
+                      waveform_policy=None, approximant=None,
                       sample_set_map=None, nrsur_q_rule=None,
                       nrsur_q_rule_substitute=False,
                       write_summary: bool = False,
@@ -1711,11 +1722,13 @@ class GWCatalog:
             HDF5 provenance attributes ``far_policy``, ``allow_missing_far``,
             ``require_far``, and ``n_events_missing_far``.
         waveform_policy : {"preferred", "mixed-first", "strict-approximant", \
-"all"}
+"all", "event-map"} or None
             Which sample set represents each event (PR 6).  Guarantees one
-            sample set per event unless ``"all"``.  Default ``"preferred"`` is a
-            no-op for single-sample-set stores, so existing exports are
-            unchanged.  ``"strict-approximant"`` fails loudly (naming the events)
+            sample set per event unless ``"all"``.  Default ``None``:
+            ``"preferred"`` on an unfiltered catalog, the exported view's own
+            policy on a ``select()``ed view (see :meth:`select`).
+            ``"preferred"`` is a no-op for single-sample-set stores, so
+            existing exports are unchanged.  ``"strict-approximant"`` fails loudly (naming the events)
             when ``approximant`` is unavailable for one.  See :meth:`select` and
             :mod:`gwcat.waveform_policy`.  The chosen policy, the per-event
             chosen ``sample_set_name`` / ``approximant`` arrays, and a
@@ -2396,7 +2409,8 @@ class GWCatalog:
             # one-row-per-event.
             # The view's EFFECTIVE policy (review 2026-10-20), as the spec
             # attrs above already state it -- not this call's keyword, which
-            # is "preferred" for an export of an already-resolved view.
+            # is None (no policy requested) for an export of an
+            # already-resolved view.
             f.attrs["waveform_policy"] = str(sub._waveform_policy)
             f.attrs["approximant"] = ("" if sub._waveform_approximant is None
                                       else str(sub._waveform_approximant))

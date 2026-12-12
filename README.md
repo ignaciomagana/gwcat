@@ -1205,6 +1205,10 @@ cat.to_darksirens("gw.h5", waveform_policy="all")            # one event × many
 
 The default `preferred` is a **no-op** for a single-sample-set store (one row
 per event, no sample-set columns), so existing stores and exports are unchanged.
+On a view that `select()` already returned, passing no `waveform_policy` keeps
+the view's own policy; an explicit one (`preferred` included) re-chooses on a
+view under `all`, and is refused on a view a different policy chose when its
+events have other sample sets in the store.
 Every resolution records a per-row `selection_reason`, and every export writes
 the policy provenance:
 

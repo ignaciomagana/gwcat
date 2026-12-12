@@ -31,6 +31,17 @@ none of the changed paths, and their recipes give the same output.
   exposure was counted twice (mu doubled there). A pair whose overlap cannot
   be judged (no row times, no `gps_start`/`gps_end`) warns, as in the 2.0
   builder.
+- **Catalog: an explicit `waveform_policy="preferred"` on a resolved view.**
+  "No policy requested" is now `waveform_policy=None` (the default of
+  `select`, `to_darksirens` and `build_pe_product`), not the string
+  `"preferred"`. An explicit `"preferred"` therefore re-chooses on a view under
+  `"all"` (one preferred set per event; it used to keep every set, so an
+  export wrote each event once per sample set) and is refused on a view a
+  different policy chose (it used to return that policy's sets silently).
+  Passing no policy behaves exactly as before, and the CLI, which always
+  starts from the unfiltered catalog, is unchanged. The gwcat2 validation
+  summary records the view's effective policy and approximant, as the file's
+  attrs do, instead of the keyword.
 
 ## Review fixes (2026-10-20)
 
