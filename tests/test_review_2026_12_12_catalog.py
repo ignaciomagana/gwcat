@@ -226,3 +226,19 @@ def test_v1_forced_replacement_is_recorded(tmp_path):
         assert bool(f.attrs["resampled_with_replacement"]) is False
         assert int(f.attrs["n_events_resampled_with_replacement"]) == 0
         assert "n_samples_available_per_event" not in f.attrs
+
+
+# ==========================================================================
+# names= and allowed_names= in one select() call
+# ==========================================================================
+# Only allowed_names was applied (and recorded); the names= list was dropped
+# without a word, so the view kept events the caller had excluded.
+def test_names_and_allowed_names_together_are_refused(tmp_path):
+    cat = GWCatalog(_store(tmp_path, [_row(A), _row(B), _row(C)]))
+    with pytest.raises(ValueError, match="not both"):
+        cat.select(names=[A], allowed_names=[A, B])
+    # Either spelling alone, and the two chained, still filter.
+    assert list(cat.select(names=[A]).event_names) == [A]
+    assert list(cat.select(allowed_names=[A, B]).event_names) == [A, B]
+    chained = cat.select(names=[A]).select(allowed_names=[A, B])
+    assert list(chained.event_names) == [A]

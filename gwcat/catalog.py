@@ -881,6 +881,13 @@ class GWCatalog:
         if require_far and allow_missing_far:
             raise ValueError(
                 "require_far and allow_missing_far are mutually exclusive")
+        if names is not None and allowed_names is not None:
+            # Only allowed_names used to be applied, and names= was dropped
+            # without a word (review 2026-12-12).
+            raise ValueError(
+                "select(): pass names= or allowed_names=, not both. They are "
+                "two spellings of one filter; to intersect two lists, chain "
+                "select() calls or pass the second as event_list=.")
 
         if z_max is not None:
             raise NotImplementedError(

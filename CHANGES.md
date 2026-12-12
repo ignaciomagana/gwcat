@@ -59,6 +59,11 @@ none of the changed paths, and their recipes give the same output.
   `n_events_resampled_with_replacement`, `n_samples_available_per_event`, and
   the warning); only an undersampled event was. `replace="auto"` exports, and
   exports whose first selected event is exported, are unchanged.
+- **Catalog: `select(names=..., allowed_names=...)` is refused.** The two
+  are spellings of one filter, and when both were passed only
+  `allowed_names` was applied and recorded: the `names=` list was dropped
+  without a word. Passing both now raises `ValueError`; either alone, chained
+  calls and `event_list=` intersect as before.
 
 ## Review fixes (2026-10-20)
 
