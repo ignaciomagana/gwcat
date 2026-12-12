@@ -1265,8 +1265,10 @@ Two things this makes explicit that used to be implicit:
 - **`Planck15_LAL` is not astropy's `Planck15`.** LAL's is (67.90, 0.3065),
   astropy's is (67.74, 0.3075). Cosmology tokens are matched **exactly**; a
   substring test for `"Planck15"` matches both and silently gave 190 O4 rows the
-  wrong values. An unrecognised token, or a named cosmology with radiation
-  (astropy's `Planck15`), is refused at ingest, never guessed. A
+  wrong values. An unrecognised token, a named cosmology with radiation
+  (astropy's `Planck15`), or a cosmology written out in the repr that is not a
+  flat `LambdaCDM` with `Tcmb0 = 0` (radiation, curvature, `w0 != -1`), is
+  refused at ingest, never guessed. A
   cosmology-dependent prior that names no cosmology takes the per-catalog
   default, recorded as `dL_prior_cosmology_source = "catalog_default"`
   (`--refuse-defaulted-cosmology` refuses it).

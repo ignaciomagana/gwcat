@@ -137,7 +137,10 @@ class UnrecognisedCosmologyError(ValueError):
     """An analytic distance prior names a cosmology gwcat cannot represent.
 
     Either the token is unknown, or it is a known cosmology that ``(H0, Om0)``
-    cannot describe exactly (radiation).  The old behaviour -- warn, then
+    cannot describe exactly (radiation), or the cosmology is written out in the
+    repr and is not a flat ``LambdaCDM`` with ``Tcmb0 = 0`` (radiation,
+    curvature, ``w0 != -1``, or an H0/Om0/Tcmb0 that does not read as a plain
+    number).  The old behaviour -- warn, then
     evaluate at the catalog default -- contradicted this module's "fail
     loudly" contract (review 2026-10-20).
     """

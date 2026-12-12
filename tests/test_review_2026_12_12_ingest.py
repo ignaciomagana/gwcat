@@ -10,7 +10,9 @@ import numpy as np
 import pytest
 
 import gwcat.ingest as ing
+from gwcat.ingest import _parse_analytic_dL
 
+from test_dL_prior_class import REPR_USF_INLINE, _resolve
 from test_review_2026_10_20_ingest import _a, _aligned
 
 
@@ -89,3 +91,57 @@ def test_mixed_label_does_not_borrow_from_an_aligned_spin_sibling_with_tilts():
     assert sp.kind == "uniform_magnitude_isotropic"
     assert sp.source_kind == "sibling_inherited"
     assert sp.source_label == "C00:IMRPhenomPv2-NRTidalv2:LowSpin"
+
+
+# ==========================================================================
+# A cosmology written out in the distance prior gets the named one's refusal
+# ==========================================================================
+# The written-out spelling only had H0= and Om0= read from it, so a cosmology
+# with radiation, curvature or w0 != -1 was evaluated as flat, radiation-free
+# LambdaCDM(H0, Om0) and recorded as declared -- while the same cosmology
+# given by name ('Planck15', with radiation) is refused.
+_USF_LAL_INLINE = REPR_USF_INLINE        # the real GWTC-4.1 spelling (16 rows)
+
+
+@pytest.mark.parametrize("repr_string", [
+    # radiation
+    _USF_LAL_INLINE.replace("Tcmb0=0.", "Tcmb0=2.7255"),
+    # the astropy-4 repr of Planck15 (radiation, massive neutrinos)
+    ("bilby.gw.prior.UniformSourceFrame(minimum=10.0, maximum=4000.0, "
+     "cosmology=FlatLambdaCDM(name=\"Planck15\", H0=67.74 km / (Mpc s), "
+     "Om0=0.3075, Tcmb0=2.7255 K, Neff=3.046, m_nu=[0.   0.   0.06] eV, "
+     "Ob0=0.0486), name='luminosity_distance')"),
+    # a radiation temperature that does not read as a number
+    _USF_LAL_INLINE.replace("Tcmb0=0.", "Tcmb0=<Quantity 2.7255 K>"),
+    # curvature
+    _USF_LAL_INLINE.replace("Ode0=0.6935", "Ode0=0.6"),
+    # dark energy that is not a cosmological constant
+    _USF_LAL_INLINE.replace("LambdaCDM(name=None,",
+                            "FlatwCDM(name=None, w0=-0.8,"),
+])
+def test_written_out_cosmology_that_h0_om0_cannot_describe_is_refused(
+        repr_string):
+    from gwcat.cosmology import UnrecognisedCosmologyError
+    p = _parse_analytic_dL(repr_string)
+    assert p.cosmology_recognized is False
+    assert p.H0 is None and p.Om0 is None
+    with pytest.raises(UnrecognisedCosmologyError, match="written out"):
+        _resolve(repr_string, flavour="native", analysis="C00:Mixed",
+                 sibling="C00:IMRPhenomXPHM", dL=np.linspace(10.0, 450.0, 50))
+
+
+@pytest.mark.parametrize("repr_string", [
+    _USF_LAL_INLINE,
+    _USF_LAL_INLINE.replace("LambdaCDM(name=None,",
+                            "FlatLambdaCDM(name=None,").replace(
+                                "Ode0=0.6935, ", ""),
+    _USF_LAL_INLINE.replace("Tcmb0=0.", "Tcmb0=0.0 K"),
+])
+def test_written_out_flat_radiation_free_lcdm_is_still_read(repr_string):
+    p = _parse_analytic_dL(repr_string)
+    assert p.cosmology_recognized is True
+    assert (p.H0, p.Om0) == pytest.approx((67.9, 0.3065))
+    r = _resolve(repr_string, flavour="native", analysis="C00:Mixed",
+                 sibling="C00:IMRPhenomXPHM", dL=np.linspace(10.0, 450.0, 50))
+    assert (r.H0, r.Om0) == pytest.approx((67.9, 0.3065))
+    assert r.cosmology_source == "analytic_declared"

@@ -14,6 +14,15 @@ none of the changed paths, and their recipes give the same output.
   (0.5, 0.05) and (0.9, 0.05), with kind `aligned_spin`. It used to get
   (0.99, 0.99) with kind `unrecognized`, recorded as `own_analytic`, and it
   counted as a sibling a Mixed label could borrow from.
+- **Ingest: a cosmology written out in the distance prior.** A
+  `cosmology=...(H0=..., Om0=..., ...)` written out in the repr is read only
+  when it is a flat `LambdaCDM` with `Tcmb0 = 0` (`FlatLambdaCDM`, or
+  `LambdaCDM` with `Om0 + Ode0 = 1`), the same rule the named spelling
+  follows; otherwise `UnrecognisedCosmologyError`. Only `H0=` and `Om0=` used
+  to be read, so radiation, curvature or `w0 != -1` were evaluated as a flat,
+  radiation-free cosmology and recorded as declared. The 16 written-out rows
+  of the GWTC-4.1 releases (GW230518, GW230529: `Tcmb0=0.`,
+  `Ode0 = 1 - Om0`) are read as before.
 
 ## Review fixes (2026-10-20)
 
