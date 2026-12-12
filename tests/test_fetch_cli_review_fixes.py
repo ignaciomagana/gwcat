@@ -250,8 +250,9 @@ def test_a_cache_written_by_the_lastver_query_is_not_replayed(tmp_path):
 
 
 def test_the_expected_count_is_the_per_catalog_baseline():
-    # GWTC-5.0 104 + GWTC-4.1 86 + GWTC-2.1-confident 50 + GWTC-3-confident 32
-    assert fetch._GWOSC_BBH_EXPECTED_NAMES == 104 + 86 + 50 + 32
+    # GWTC-5.0 104 + GWTC-4.1 86 + GWTC-2.1-confident 51 + GWTC-3-confident 32
+    # (51 with GW190426_190642, which the date-stem rule used to drop)
+    assert fetch._GWOSC_BBH_EXPECTED_NAMES == 104 + 86 + 51 + 32
 
 
 # ==========================================================================

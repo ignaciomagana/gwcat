@@ -154,3 +154,38 @@ def test_each_gwosc_date_only_bbh_maps_to_its_curated_name(monkeypatch, short,
                                        "GWTC-2.1-confident", 30.0)])
     assert names == [full]
     assert full in ban.BBH_ALL
+
+
+# ==========================================================================
+# A full name is never matched to a non-BBH exclusion by its date alone
+# ==========================================================================
+def test_a_bbh_sharing_its_date_with_an_excluded_event_is_kept(monkeypatch):
+    """GW190426_190642 (GWTC-2.1-confident, m2 = 76 Msun, FAR 4.1/yr) is not
+    the NSBH candidate GW190426_152155; the date-stem rule dropped it as a
+    spelling of it, and the 272 baseline was measured with that loss."""
+    assert not fetch._is_non_bbh_name("GW190426_190642")
+    assert sorted(_live_names(monkeypatch, _LIVE_ROWS)) == [
+        "GW150914_095045", "GW190412_053044", "GW190426_190642",
+        "GW190521_030229", "GW190521_074359"]
+
+
+@pytest.mark.parametrize("name", [
+    # the curated exclusions and their date-only forms
+    "GW170817", "GW190425", "GW190425_081805", "GW190426_152155",
+    "GW190426", "GW190814", "GW190814_211039", "GW190917_114630",
+    "GW190917", "GW200105", "GW200105_162426", "GW200115",
+    "GW200115_042309", "GW230518_125908", "GW230518", "GW230529",
+    "GW230529_181500",
+    # the full name fetch_bbh_names_gwosc maps GWOSC's GW170817 to
+    "GW170817_124104",
+    # excluded before by the stem rule; an IAS-O3a entry on the live endpoint
+    "GW190814_192009",
+])
+def test_every_known_spelling_of_a_non_bbh_event_is_still_excluded(name):
+    assert fetch._is_non_bbh_name(name)
+
+
+def test_the_expected_count_matches_the_live_endpoint():
+    # 2026-12-12: GWTC-5.0 104 + GWTC-4.1 86 + GWTC-2.1-confident 51
+    # + GWTC-3-confident 32, the same as the 2026-09-24 cumulative table
+    assert fetch._GWOSC_BBH_EXPECTED_NAMES == 273

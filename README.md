@@ -118,8 +118,8 @@ from gwcat.bbh_allowed_names import fetch_bbh_list, refresh_bbh_list, BBH_ALL
 bbh_names = BBH_ALL
 
 # A live GWOSC candidate list (network): a mass cut with NO FAR cut, so it is
-# not the population sample (about 272 names expected from the 2026-09-24
-# cumulative table).
+# not the population sample (about 273 names expected: the 2026-09-24
+# cumulative table and the live endpoint on 2026-12-12).
 candidates = fetch_bbh_list()
 
 # Maintenance: print, per observing run, the live names the bundled event-list
@@ -752,7 +752,7 @@ filters, metadata/validation blocks).
 from gwcat.bbh_allowed_names import fetch_bbh_list, refresh_bbh_list, BBH_ALL
 
 BBH_ALL                    # curated population sample: 259 BBH, O1-O4b, FAR < 1/yr
-fetch_bbh_list()           # live GWOSC candidates: mass cut, no FAR cut (~272)
+fetch_bbh_list()           # live GWOSC candidates: mass cut, no FAR cut (~273)
 refresh_bbh_list()         # print live names the bundled per-run files lack
 ```
 
@@ -1356,8 +1356,8 @@ only, and is insensitive to the cosmology, so it cannot catch a wrong one.
   > **A store ingested before this fix has no usable FAR** — re-ingest before
   > relying on a FAR cut.
 - **The live BBH list is not the population sample**: `fetch_bbh_list()`
-  applies a mass cut and no FAR cut (about 272 names expected; not re-measured
-  against the live endpoint since the 2026-10-20 fix). The population sample is
+  applies a mass cut and no FAR cut (about 273 names expected; 273 on the live
+  endpoint on 2026-12-12). The population sample is
   the bundled `BBH_ALL` (259 BBH, O1-O4b, FAR < 1/yr), which needs no network.
 - ~~**`mass_prior_kind`** is assumed `uniform_detector_frame`.~~  **Parsed since
   GW-07.**  The real releases put the prior on `(chirp_mass, mass_ratio)` and
