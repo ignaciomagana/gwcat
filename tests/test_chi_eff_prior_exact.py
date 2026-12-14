@@ -1,7 +1,8 @@
 """The exact isotropic uniform-magnitude chi_eff prior (GW-40i).
 
 ``gwcat.spin.ChiEffPrior`` interpolates a 200 x 2000 table and is off by up to
-~1e-2 in ln p (4.2e-3 relative on the 259-event PE, gate round 1).  GW-40i
+~1e-2 in ln p (up to 7.0e-3 on the 259-event PE, gate round 2; round 1's
+4.15e-3 was the O1/O2 selection pdraw).  GW-40i
 evaluates the convolution exactly (:mod:`gwcat.chi_eff_exact`).  These tests pin
 it against an INDEPENDENT mpmath evaluation of the defining integral
 (``fixtures/chi_eff_iso_mpmath_reference.json``, made by

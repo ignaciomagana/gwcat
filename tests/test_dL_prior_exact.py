@@ -2,8 +2,9 @@
 
 bilby's ``UniformSourceFrame`` -- what gwcat used to divide out -- interpolates
 its density from a 1000-point grid across ``[dmin, dmax]``; its ln-shape is off
-the exact density by up to 3.4e-3 on the 259-event PE (gate round 1, G5) and by
-more near a low ``dmin``.  ``impl="exact"`` computes the density from accurate
+the exact density by up to 3.4e-3 on 256 samples per event of the 259-event PE
+(gate round 1, G5), 7.3e-3 on the full 4096-row export, and by more near a low
+``dmin``.  ``impl="exact"`` computes the density from accurate
 cosmology integrals, normalised over the DECLARED bounds.  These tests pin it
 against an independent mpmath evaluation
 (``fixtures/usf_mpmath_reference.json``, made by

@@ -248,7 +248,8 @@ def test_fetch_bbh_names_gwosc_cache_and_offline(tmp_path, monkeypatch):
     # function's own "index looks incomplete" sanity warning is expected here.
     with pytest.warns(RuntimeWarning, match="GWOSC returned only"):
         names = fetch.fetch_bbh_names_gwosc(verbose=False, cache_dir=cache_dir)
-    assert names == ["GW150914"]
+    # GWOSC's date-only GW150914 comes back under the store's full name.
+    assert names == ["GW150914_095045"]
     assert len(calls) == 1
 
     def _boom(*a, **k):
@@ -257,7 +258,7 @@ def test_fetch_bbh_names_gwosc_cache_and_offline(tmp_path, monkeypatch):
     with pytest.warns(RuntimeWarning, match="GWOSC returned only"):
         names_offline = fetch.fetch_bbh_names_gwosc(
             verbose=False, cache_dir=cache_dir, offline=True)
-    assert names_offline == ["GW150914"]
+    assert names_offline == ["GW150914_095045"]
 
 
 # ==========================================================================

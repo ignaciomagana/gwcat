@@ -1079,21 +1079,26 @@ def fetch_and_build(
 #: baselined on the loss could never report it.  The query now asks for every
 #: version and keeps the highest LVK version of each event.
 #:
-#: 272 is the same selection measured offline on the GWOSC cumulative GWTC
+#: 273 is the same selection measured offline on the GWOSC cumulative GWTC
 #: event table -- the latest LVK version of every event that LVK's latest
 #: release still lists as confident -- as cached on 2026-09-24: GWTC-5.0 104,
-#: GWTC-4.1 86, GWTC-2.1-confident 50, GWTC-3-confident 32 (the O1/O2 events
-#: counted under GWOSC's date-only names).  The table leaves out the events
-#: LVK demoted in a later release (GW190424_180648 and GW190909_114149), and
-#: so does the query, which lets a GWTC release's non-confident list take part
-#: in the version ordering; one live run that ignored those lists returned
-#: these two on top of 272.  It has not been re-measured against the live
-#: event-versions endpoint since.  The guard is two-sided against this
-#: number: *fewer* means an incomplete live index, *more* means entries the
-#: LVK-catalog filter did not expect to admit.  It is a warning, not an
-#: assertion: it exists to be noticed and re-baselined by whoever re-runs the
-#: query.
-_GWOSC_BBH_EXPECTED_NAMES = 272
+#: GWTC-4.1 86, GWTC-2.1-confident 51, GWTC-3-confident 32 (the O1/O2 events,
+#: GW190412 and GW190521, which GWOSC lists under date-only names, counted
+#: once each under the timestamped names the query maps them to).  The table
+#: leaves out the events LVK demoted in a later release (GW190424_180648 and
+#: GW190909_114149), and so does the query, which lets a GWTC release's
+#: non-confident list take part in the version ordering; one live run that
+#: ignored those lists returned these two on top of 272.  It was 272 with
+#: GWTC-2.1-confident 50 until the 2026-12-12 review: a date-stem rule for the
+#: non-BBH exclusions dropped GW190426_190642, a BBH sharing its date with the
+#: excluded NSBH candidate GW190426_152155, and the baseline was measured with
+#: that loss in it.  The live event-versions endpoint returned the same 273
+#: names, with the same per-catalog counts, on 2026-12-12.  The guard is
+#: two-sided against this number: *fewer* means an incomplete live index,
+#: *more* means entries the LVK-catalog filter did not expect to admit.  It is
+#: a warning, not an assertion: it exists to be noticed and re-baselined by
+#: whoever re-runs the query.
+_GWOSC_BBH_EXPECTED_NAMES = 273
 
 #: Cache key stem of the all-versions BBH query.  Deliberately not the stem
 #: the ``lastver=true`` query cached under (``bbh_names_m2min_<m2>``): a cache
@@ -1181,7 +1186,9 @@ def _non_bbh_name_stems() -> frozenset:
     this one spelled the lower-mass-gap system ``GW190814`` and the curated one
     ``GW190814_211039``, so the third spelling GWOSC also carries for it,
     ``GW190814_192009``, matched neither and entered the BBH whitelist.
-    Matching on the stem catches every spelling of the same event.
+    A date-only name equal to one of these stems names the excluded event of
+    that day; a full name is never matched by its stem (see
+    :func:`_is_non_bbh_name`).
     """
     from .bbh_allowed_names import NON_BBH_EXCLUSIONS
 
@@ -1193,21 +1200,49 @@ def _gwosc_name_stem(name: str) -> str:
     return re.sub(r"_\d{6}$", "", str(name))
 
 
+#: Full names excluded with the curated non-BBH events although they are not
+#: in that list.  GW190814_192009 was excluded by the date-stem rule this set
+#: replaces, and the tests treat it as a GWOSC spelling of the mass-gap
+#: system; on the live endpoint (2026-12-12) it is an IAS-O3a entry with
+#: mass_2_source 50 at another time of day, and IAS entries are dropped by
+#: catalog before this check, so keeping it here changes no output.
+_NON_BBH_ALIASES = frozenset({"GW190814_192009"})
+
+
+@lru_cache(maxsize=1)
+def _non_bbh_full_names() -> frozenset:
+    """Every full name of a curated non-BBH event this package knows.
+
+    The curated names themselves, the full GWTC name of a date-only one
+    (``GW170817`` -> ``GW170817_124104``, the spelling
+    :func:`fetch_bbh_names_gwosc` maps GWOSC's ``GW170817`` to), and
+    :data:`_NON_BBH_ALIASES`.
+    """
+    from .bbh_allowed_names import NON_BBH_EXCLUSIONS
+    from .population_samples import HISTORICAL_DATE_ONLY_NAMES
+
+    return (frozenset(NON_BBH_EXCLUSIONS)
+            | frozenset(HISTORICAL_DATE_ONLY_NAMES.get(name, name)
+                        for name in NON_BBH_EXCLUSIONS)
+            | _NON_BBH_ALIASES)
+
+
 def _is_non_bbh_name(name: str) -> bool:
     """True when ``name`` is any spelling of a curated non-BBH event.
 
-    Exact membership first, then the date stem -- but never for a name the
-    curated BBH population list itself contains, so a genuine second event on
-    the same day as an excluded one (GW190828_063405 / GW190828_065509 is the
-    shape of it) can never be dropped by the stem rule.
+    Exact membership first (:func:`_non_bbh_full_names`), then the date stem
+    for a date-only name only (``GW190814``), and never for a name the curated
+    BBH population list itself contains.  A full name is not matched by its
+    date stem: a timestamp different from the excluded event's is another
+    event, and the stem rule used to drop GW190426_190642 -- a BBH with
+    m2 = 76 Msun, GWTC-2.1-confident at FAR 4.1/yr -- as a spelling of the
+    NSBH candidate GW190426_152155.
     """
-    from .bbh_allowed_names import NON_BBH_EXCLUSIONS
-
-    if name in NON_BBH_EXCLUSIONS:
+    if name in _non_bbh_full_names():
         return True
     if name in _curated_bbh_names():
         return False
-    return _gwosc_name_stem(name) in _non_bbh_name_stems()
+    return name in _non_bbh_name_stems()
 
 
 def _clean_gwosc_event_name(name: object) -> str:
@@ -1332,7 +1367,17 @@ def fetch_bbh_names_gwosc(
     written under one cache key so an offline replay reconstructs the exact same
     ``names`` set via the same per-event filter logic.  A cache written by the
     earlier ``lastver=true`` query is not read (it lives under another key).
+
+    Names are returned as the store and :data:`gwcat.bbh_allowed_names.BBH_ALL`
+    spell them.  GWOSC lists the O1/O2 events, GW190412 and GW190521 under
+    date-only names (``GW150914``), which are mapped to their full GWTC names
+    (``GW150914_095045``) through
+    :data:`gwcat.population_samples.HISTORICAL_DATE_ONLY_NAMES`, the table
+    :func:`_add_historical_name_aliases` uses for the event table.  Kept as
+    GWOSC spells them, those 12 curated events matched no store row.
     """
+    from .population_samples import HISTORICAL_DATE_ONLY_NAMES
+
     offline_mode = fetch_cache.is_offline(offline)
     key = fetch_cache.gwosc_cache_key(f"{_GWOSC_BBH_CACHE_STEM}_{m2_min}")
 
@@ -1401,6 +1446,10 @@ def fetch_bbh_names_gwosc(
             name = _clean_gwosc_event_name(
                 event.get("name") or event.get("shortName") or event.get("grace_id")
             )
+            # GWOSC lists the O1/O2 events, GW190412 and GW190521 under
+            # date-only names; store rows and BBH_ALL carry the timestamped
+            # release names.
+            name = HISTORICAL_DATE_ONLY_NAMES.get(name, name)
             if not name or not _GWOSC_EVENT_NAME_RE.fullmatch(name):
                 if name:
                     dropped_names.add(name)

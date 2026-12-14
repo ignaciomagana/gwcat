@@ -118,8 +118,8 @@ from gwcat.bbh_allowed_names import fetch_bbh_list, refresh_bbh_list, BBH_ALL
 bbh_names = BBH_ALL
 
 # A live GWOSC candidate list (network): a mass cut with NO FAR cut, so it is
-# not the population sample (about 272 names expected from the 2026-09-24
-# cumulative table).
+# not the population sample (about 273 names expected: the 2026-09-24
+# cumulative table and the live endpoint on 2026-12-12).
 candidates = fetch_bbh_list()
 
 # Maintenance: print, per observing run, the live names the bundled event-list
@@ -133,7 +133,9 @@ versions from an LVK GWTC catalog count, and the highest of them decides: the
 event is kept when that version is in a confident list and its
 `mass_2_source` exceeds `m2_min` (3 M⊙). An event LVK later moved to a
 marginal or auxiliary list (GW190424_180648, GW190909_114149) stays out, and
-the curated non-BBH exclusions are removed. Offline it falls back to `BBH_ALL`
+the curated non-BBH exclusions are removed. Names come back as the store
+spells them: GWOSC's date-only names of the O1/O2 events, GW190412 and
+GW190521 are mapped to their full GWTC names. Offline it falls back to `BBH_ALL`
 with a warning; `require_live=True` refuses instead, and
 `fetch_bbh_list_with_source()` says which list you got.
 `get_bbh_allowed_names()` replaces the curated list with a live one only when
@@ -370,12 +372,13 @@ gwcat validate --strict pe.h5 sel.h5 --spin-prior-allow-list allow.txt
     relative against an independent mpmath quadrature on 5,365 points spanning
     q = 1e-8 ... 1, chi_eff = 0, every kink and |chi_eff| -> amax; ~3 s for
     3.6M rows.  The legacy 200 x 2000 bilinear table (`ChiEffPrior`) was up to
-    ~1e-2 off in ln p (4.2e-3 relative on the 259-event PE);
+    ~1e-2 off in ln p (up to 7.0e-3 on the 4096-row 259-event PE);
   * the `UniformSourceFrame` / `UniformComovingVolume` distance prior at the
     row's resolved cosmology, normalised over the declared `[dmin, dmax]`, from
     Gauss-Legendre cosmology integrals and a Newton `z(dL)` (no table):
     <= 1.4e-15 relative against mpmath.  The legacy bilby object interpolates a
-    1000-point grid (ln-shape error up to 3.4e-3 on the 259-event PE).
+    1000-point grid (ln-shape error up to 7.4e-3 on the 4096-row 259-event PE,
+    4.4e-2 over GW230814_230901's raw samples).
 
   Products record `chi_eff_prior_impl` (`exact` / `grid`) with
   `chi_eff_prior_method`, and `dL_prior_impl` per store row (PE attr
@@ -498,6 +501,8 @@ sub = cat.select(event_list="my_events.txt")      # one name per line, # comment
 sub = cat.select(event_list=["GW150914", "GW170817"])
 
 # --- Missing-FAR policy on far_max cuts ---
+# far_max must be finite and > 0 (None = no FAR cut): NaN, inf, 0 or a
+# negative value raises, as --far-max refuses them on the command line.
 # Public metadata may not expose FAR; far_available=False is a valid state.
 sub = cat.select(far_max=1.0, allow_missing_far=True)  # keep, warn, record
 sub = cat.select(far_max=1.0, require_far=True)        # fail loudly if any FAR missing
@@ -749,7 +754,7 @@ filters, metadata/validation blocks).
 from gwcat.bbh_allowed_names import fetch_bbh_list, refresh_bbh_list, BBH_ALL
 
 BBH_ALL                    # curated population sample: 259 BBH, O1-O4b, FAR < 1/yr
-fetch_bbh_list()           # live GWOSC candidates: mass cut, no FAR cut (~272)
+fetch_bbh_list()           # live GWOSC candidates: mass cut, no FAR cut (~273)
 refresh_bbh_list()         # print live names the bundled per-run files lack
 ```
 
@@ -1344,8 +1349,9 @@ only, and is insensitive to the cosmology, so it cannot catch a wrong one.
 
 - **FAR / p_astro** are not in per-event PE files.  `build_store` auto-fetches
   them from GWOSC (requires network).  Pass `event_table={}` or `--no-event-table`
-  to skip.  Use `allowed_names` / `fetch_bbh_list()` instead of FAR cuts for
-  BBH selection — this is more robust and does not depend on the event table.
+  to skip.  Use `allowed_names=BBH_ALL` instead of FAR cuts for BBH selection
+  (`fetch_bbh_list()` is a candidate list with no FAR cut, not the population
+  sample) — this is more robust and does not depend on the event table.
 
   > **Fixed 2026-08-12 (GW-15a).** The GWOSC parser read a
   > `parameters[<pipeline>]` sub-dict the event API does not return, so **every**
@@ -1358,8 +1364,8 @@ only, and is insensitive to the cosmology, so it cannot catch a wrong one.
   > **A store ingested before this fix has no usable FAR** — re-ingest before
   > relying on a FAR cut.
 - **The live BBH list is not the population sample**: `fetch_bbh_list()`
-  applies a mass cut and no FAR cut (about 272 names expected; not re-measured
-  against the live endpoint since the 2026-10-20 fix). The population sample is
+  applies a mass cut and no FAR cut (about 273 names expected; 273 on the live
+  endpoint on 2026-12-12). The population sample is
   the bundled `BBH_ALL` (259 BBH, O1-O4b, FAR < 1/yr), which needs no network.
 - ~~**`mass_prior_kind`** is assumed `uniform_detector_frame`.~~  **Parsed since
   GW-07.**  The real releases put the prior on `(chirp_mass, mass_ratio)` and

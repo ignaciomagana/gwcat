@@ -102,6 +102,16 @@ def _positive_int(text: str) -> int:
     return value
 
 
+def _positive_finite_float(text: str) -> float:
+    """argparse type: a finite float > 0 (``--far-max nan`` kept only the
+    events with no FAR)."""
+    value = float(text)
+    if not (math.isfinite(value) and value > 0):
+        raise argparse.ArgumentTypeError(
+            f"must be finite and > 0, got {text!r}")
+    return value
+
+
 def _invoked_program_name() -> str:
     """Return the console entry-point name, with a stable library-call default.
 
@@ -205,8 +215,8 @@ def build_parser() -> argparse.ArgumentParser:
                                "of refusing; the skipped names are recorded "
                                "in the validation summary, so this cannot be "
                                "combined with --no-summary.")
-    p_export.add_argument("--far-max", type=float, default=None,
-                          metavar="FAR_YR")
+    p_export.add_argument("--far-max", type=_positive_finite_float,
+                          default=None, metavar="FAR_YR")
     far_group = p_export.add_mutually_exclusive_group()
     far_group.add_argument("--allow-missing-far", action="store_true")
     far_group.add_argument("--require-far", action="store_true")
@@ -229,7 +239,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_export.add_argument("--legacy-grid-priors", action="store_true",
                           help="Multiply p_pe by the pre-GW-40i chi_eff prior "
                                "(bilinear interpolation of a 200x2000 table, "
-                               "up to 4e-3 off) instead of the exact closed "
+                               "up to ~1e-2 off) instead of the exact closed "
                                "form. For reproducing products built before "
                                "GW-40i only (the v1 regression); recorded as "
                                "chi_eff_prior_impl='grid'.")
@@ -291,7 +301,8 @@ def build_parser() -> argparse.ArgumentParser:
                            "refusing; the skipped names are recorded in the "
                            "validation summary, so this cannot be combined "
                            "with --no-summary.")
-    p_pe.add_argument("--far-max", type=float, default=None, metavar="FAR_YR")
+    p_pe.add_argument("--far-max", type=_positive_finite_float, default=None,
+                      metavar="FAR_YR")
     pe_far_group = p_pe.add_mutually_exclusive_group()
     pe_far_group.add_argument("--allow-missing-far", action="store_true")
     pe_far_group.add_argument("--require-far", action="store_true")
@@ -334,7 +345,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pe.add_argument("--legacy-grid-priors", action="store_true",
                       help="Multiply p_pe by the pre-GW-40i chi_eff prior "
                            "(bilinear interpolation of a 200x2000 table, up "
-                           "to 4e-3 off) instead of the exact closed form. "
+                           "to ~1e-2 off) instead of the exact closed form. "
                            "For reproducing products built before GW-40i only "
                            "(the v1 regression); recorded as "
                            "chi_eff_prior_impl='grid'. The distance prior is "
@@ -434,7 +445,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Multiply pdraw (chieff / chieff_reference / "
                              "chieff_chip bases) by the pre-GW-40i chi_eff "
                              "prior (bilinear interpolation of a 200x2000 "
-                             "table, up to 4e-3 off) instead of the exact "
+                             "table, up to ~1e-2 off) instead of the exact "
                              "closed form. For reproducing products built "
                              "before GW-40i only; recorded as "
                              "chi_eff_prior_impl='grid'.")

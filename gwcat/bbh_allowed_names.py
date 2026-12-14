@@ -541,8 +541,9 @@ def refresh_bbh_list(m2_min: float = 3.0) -> list:
     returns the LVK-only sample rather than the 286 names that third-party
     catalogs inflated it to.  Since the 2026-10-20 review it reads every event
     version (no ``lastver``), so the LVK versions of the O3a events whose latest
-    GWOSC version is a third-party one count again: about 272 names are
-    expected (the 2026-09-24 cumulative table), not the ~244 measured before.
+    GWOSC version is a third-party one count again: about 273 names are
+    expected (the 2026-09-24 cumulative table, and the live endpoint on
+    2026-12-12), not the ~244 measured before.
 
     Example::
 

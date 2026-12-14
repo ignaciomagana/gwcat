@@ -818,6 +818,10 @@ class GWCatalog:
         event_list : str, path, iterable, or None
             Restrict the selection to a user event-list file (one name per line;
             ``#`` comments allowed) or an in-memory sequence of event names.
+        far_max : float or None
+            Keep events whose catalog FAR is ``<= far_max`` (per year).  It
+            must be finite and > 0 (a NaN, infinite, zero or negative cut
+            raises); ``None`` applies no FAR cut.
         allow_missing_far, require_far : bool
             Policy for ``far_max`` when a selected event has no FAR
             (``far_available=False``).  ``require_far=True`` fails loudly;
@@ -1119,6 +1123,18 @@ class GWCatalog:
         far_policy = "none"
         n_missing_far = 0
         if far_max is not None:
+            # `far <= nan` is False for every event, so a NaN cut kept only
+            # the events with NO FAR under allow_missing_far, and the file
+            # recorded far_max=nan -- the value an uncut product carries.
+            # Same rule as the selection side's detection threshold.
+            try:
+                _far_max = float(far_max)
+            except (TypeError, ValueError):
+                _far_max = float("nan")
+            if not (np.isfinite(_far_max) and _far_max > 0.0):
+                raise ValueError(
+                    f"far_max={far_max!r}: a FAR cut must be finite and "
+                    f"positive; pass far_max=None for no FAR cut.")
             far = (np.asarray(self.meta["far"], dtype=float)
                    if "far" in self.meta else np.full(len(self.names), np.nan))
             fa = self._far_available_mask()
