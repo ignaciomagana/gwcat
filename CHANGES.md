@@ -37,6 +37,14 @@ the review's open decisions below.
   `spin_prior_per_sample_per_event`). A store without the columns exports
   exactly as before. The projection bases (chieff, chieff_chip) keep one
   ceiling per event, as before, and warn.
+- With `--drop-spin-above-ceiling` the component-basis export does not apply
+  the per-sample ceilings either, and warns: the cut removes every raw row
+  above the event's declared ceiling (0.99) before the draw, so each
+  surviving row, SEOBNRv4PHM ones included, is a sample under that one box,
+  and every row is divided by it, exactly as for a store without the columns.
+  Dividing the SEOBNRv4PHM rows by U(0, 1) after cutting them at 0.99 gave
+  them 1/0.99^2 = 1.0203 times their weight relative to the XPHM rows, and
+  recorded a ceiling of 1.0 that no exported magnitude reached.
 
 ## Review fixes (2026-10-20)
 

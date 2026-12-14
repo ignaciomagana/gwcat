@@ -327,6 +327,56 @@ def test_projection_basis_keeps_one_ceiling_and_says_so(tmp_path,
             np.testing.assert_array_equal(co[k], f[k][:], err_msg=k)
 
 
+def test_spin_ceiling_cut_divides_every_row_by_the_box_it_cut_to(
+        tmp_path, monkeypatch):
+    """drop_spin_above_ceiling=True cuts every raw row of the event at its
+    declared ceiling (0.99) before the draw, so each surviving row -- the
+    SEOBNRv4PHM ones included -- is a posterior sample under U(0, 0.99)^2 and
+    is divided by that box, not by its analysis's U(0, 1)^2: the cut and the
+    density use one ceiling.  The annotated store then exports exactly as the
+    unannotated one, and says why its per-sample ceilings were not applied."""
+    old, _sd, _t = _ingest(tmp_path, per_sample=False, name="old.h5",
+                           monkeypatch=monkeypatch)
+    new, sd, truth = _ingest(tmp_path, per_sample=True, name="new.h5",
+                             monkeypatch=monkeypatch)
+    co, ao = _export(old, tmp_path / "pe_old.h5",
+                     drop_spin_above_ceiling=True)
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter("always")
+        GWCatalog(new).export(str(tmp_path / "pe_new.h5"), format="gwcat2",
+                              spin_basis="component", nsamp=512, seed=0,
+                              drop_spin_above_ceiling=True)
+    with h5py.File(tmp_path / "pe_new.h5", "r") as f:
+        cn = {k: f[k][:] for k in f.keys()}
+        an = dict(f.attrs)
+    # the cut removed rows, and no exported magnitude is above 0.99
+    assert int(an["n_dropped_spin_above_ceiling_per_event"][0]) > 0
+    assert max(np.abs(cn["a1"]).max(), np.abs(cn["a2"]).max()) <= 0.99
+    # rows of both analyses were drawn, and every one carries the 0.99 box
+    mixed = sd[MX]
+    key = {(a, b): i for i, (a, b) in enumerate(
+        zip(mixed["luminosity_distance"].tolist(), mixed["mass_1"].tolist()))}
+    idx = np.array([key[(a, b)] for a, b in zip(cn["dL"].tolist(),
+                                                 cn["m1det"].tolist())])
+    assert set(np.unique(truth[idx])) == {0, 1}
+    with h5py.File(new, "r") as f:
+        p_dl = f["samples/p_dL_pe"][:][idx]
+    np.testing.assert_allclose(cn["p_pe"],
+                               cn["m1det"] * p_dl / (4.0 * 0.99 * 0.99),
+                               rtol=1e-12, atol=0)
+    # bit for bit the unannotated store's export, provenance included
+    for k in co:
+        np.testing.assert_array_equal(co[k], cn[k], err_msg=k)
+    for k in ao:
+        np.testing.assert_array_equal(ao[k], an[k], err_msg=k)
+    assert [_s(x) for x in an["spin_amax_source_1_per_event"]] == ["analytic"]
+    assert float(an["spin_amax_1_per_event"][0]) == 0.99
+    assert len(an["spin_prior_per_sample_events"]) == 0
+    assert any("per-sample spin ceilings" in str(w.message)
+               and "drop_spin_above_ceiling=True" in str(w.message)
+               for w in rec)
+
+
 # --------------------------------------------------------------------------
 # Adding the ceilings to an existing store
 # --------------------------------------------------------------------------

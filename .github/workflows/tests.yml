@@ -10,7 +10,7 @@ on:
 jobs:
   base-install-import:
     # `pip install .` alone must give an importable package (no extras).
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest (26.04) has no Python 3.9 for setup-python
     strategy:
       fail-fast: false
       matrix:
@@ -26,7 +26,7 @@ jobs:
         run: python -c "import gwcat, gwcat.export, gwcat.cli; print(gwcat.__version__, gwcat.__file__)"
 
   pytest:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest (26.04) has no Python 3.9 for setup-python
     strategy:
       fail-fast: false
       matrix:

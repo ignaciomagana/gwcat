@@ -62,7 +62,9 @@ The per-sample ceilings travel as two store sample columns,
 constituents' ceilings differ, or added to an existing store by
 :func:`annotate_store` (``gwcat annotate-spin-priors``), which leaves every
 other dataset of the store bitwise as it was.  The component-basis PE export
-reads them (``gwcat.export.pe_builder``); the projection bases do not.
+reads them (``gwcat.export.pe_builder``); the projection bases do not, nor
+does an export with ``drop_spin_above_ceiling=True``, which cuts every row to
+the event's declared ceiling, so its one box is exact.
 """
 from __future__ import annotations
 

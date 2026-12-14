@@ -309,8 +309,10 @@ class IngestConfig:
     #: ``spin_prior_amax_1/2`` (owner, 7 Nov 2026; :mod:`gwcat.mixed_spin_prior`).
     #: Written only for a row whose constituents' ceilings differ (GWTC-2.1/3
     #: C01:Mixed: IMRPhenomXPHM U(0, 0.99), SEOBNRv4PHM U(0, 1)); the
-    #: component-basis export reads them.  A row that cannot be attributed is
-    #: warned about and keeps the one ceiling, as before.
+    #: component-basis export reads them (not with drop_spin_above_ceiling,
+    #: whose cut leaves every row under the event's declared ceiling).  A row
+    #: that cannot be attributed is warned about and keeps the one ceiling,
+    #: as before.
     per_sample_spin_prior: bool = True
     validate_prior: bool = True
     compression: str = "gzip"
