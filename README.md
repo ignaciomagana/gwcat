@@ -626,7 +626,9 @@ combined.export("selection_bbh.h5", spin_basis="chieff_reference",
 ```
 
 The same campaign twice (by path or by content) and two campaigns over
-overlapping GPS time are refused.  The scalar `cosmology_H0` / `cosmology_Om0`
+overlapping GPS time are refused; the v1 writer `to_darksirens` (the
+`gwcat selection --injections A B` command) refuses the same path twice and
+overlapping GPS time too.  The scalar `cosmology_H0` / `cosmology_Om0`
 is the cosmology every campaign's `pdraw` used, and NaN when they differ or
 none was used (as for O3 + O4ab); read `cosmology_*_per_campaign`.
 
@@ -1144,7 +1146,7 @@ Cosmology provenance written to every PE export:
 | `cosmology_override_used` | `True` iff a `cosmology=(H0,Om0)` override was passed |
 | `cosmology_per_event_varies` | `True` iff the exported events span >1 cosmology |
 | `cosmology_H0_per_event` / `cosmology_Om0_per_event` | per-event arrays aligned with `event_names` |
-| `pe_cosmology_H0` / `pe_cosmology_Om0` | scalar (override, or first event) for legacy consumers |
+| `pe_cosmology_H0` / `pe_cosmology_Om0` | scalar (override, or the first exported event's) for legacy consumers |
 | `source_frame_under_recorded_cosmology` | `True`: source masses/redshift use the recorded cosmology |
 
 The dL→z inverter (`gwcat.cosmology.z_of_dL`) also **never silently clips**
@@ -1203,6 +1205,10 @@ cat.to_darksirens("gw.h5", waveform_policy="all")            # one event × many
 
 The default `preferred` is a **no-op** for a single-sample-set store (one row
 per event, no sample-set columns), so existing stores and exports are unchanged.
+On a view that `select()` already returned, passing no `waveform_policy` keeps
+the view's own policy; an explicit one (`preferred` included) re-chooses on a
+view under `all`, and is refused on a view a different policy chose when its
+events have other sample sets in the store.
 Every resolution records a per-row `selection_reason`, and every export writes
 the policy provenance:
 
@@ -1265,8 +1271,10 @@ Two things this makes explicit that used to be implicit:
 - **`Planck15_LAL` is not astropy's `Planck15`.** LAL's is (67.90, 0.3065),
   astropy's is (67.74, 0.3075). Cosmology tokens are matched **exactly**; a
   substring test for `"Planck15"` matches both and silently gave 190 O4 rows the
-  wrong values. An unrecognised token, or a named cosmology with radiation
-  (astropy's `Planck15`), is refused at ingest, never guessed. A
+  wrong values. An unrecognised token, a named cosmology with radiation
+  (astropy's `Planck15`), or a cosmology written out in the repr that is not a
+  flat `LambdaCDM` with `Tcmb0 = 0` (radiation, curvature, `w0 != -1`), is
+  refused at ingest, never guessed. A
   cosmology-dependent prior that names no cosmology takes the per-catalog
   default, recorded as `dL_prior_cosmology_source = "catalog_default"`
   (`--refuse-defaulted-cosmology` refuses it).

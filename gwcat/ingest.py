@@ -946,7 +946,10 @@ def _parse_analytic_dL(prior_string: str) -> AnalyticDLPrior:
     ``planck15_lal``, :func:`gwcat.cosmology.resolve_named_cosmology`; a
     cosmology with radiation is left unresolved): the old ``"Planck15" in tok``
     substring test also matched ``'Planck15_LAL'``, silently giving 190 O4 rows
-    astropy's (67.74, 0.3075) instead of LAL's (67.90, 0.3065).
+    astropy's (67.74, 0.3075) instead of LAL's (67.90, 0.3065).  A written-out
+    cosmology is held to the same rule: it is read only when it is a flat
+    ``LambdaCDM`` with ``Tcmb0 = 0`` (``FlatLambdaCDM``, or ``LambdaCDM`` with
+    ``Om0 + Ode0 = 1``), and left unresolved otherwise.
     """
     s = str(prior_string)
 
@@ -973,10 +976,26 @@ def _parse_analytic_dL(prior_string: str) -> AnalyticDLPrior:
     if tok is not None:
         bare = tok.strip().strip("'\"")
         if "(" in bare:
-            # An inline cosmology repr: read H0/Om0 from INSIDE it only.
+            # An inline cosmology repr: read H0/Om0 from INSIDE it only, and
+            # accept it only when (H0, Om0) describe it exactly -- a flat
+            # LambdaCDM with no radiation -- as the named branch requires.
+            # A missing Tcmb0 is astropy's default, 0; one present that does
+            # not read as a number is refused.
             h = re.search(rf"H0\s*=\s*({_NUM})", bare)
             o = re.search(rf"Om0\s*=\s*({_NUM})", bare)
-            if h and o:
+            de = re.search(rf"Ode0\s*=\s*({_NUM})", bare)
+            t_key = re.search(r"Tcmb0\s*=", bare)
+            t = re.search(rf"Tcmb0\s*=\s*({_NUM})", bare)
+            cls = bare.split("(", 1)[0].strip().rsplit(".", 1)[-1]
+            exact = (
+                h is not None and o is not None
+                and (t_key is None
+                     or (t is not None and float(t.group(1)) == 0.0))
+                and (cls == "FlatLambdaCDM"
+                     or (cls == "LambdaCDM" and de is not None
+                         and abs(float(o.group(1)) + float(de.group(1))
+                                 - 1.0) < 1e-6)))
+            if exact:
                 H0, Om0 = float(h.group(1)), float(o.group(1))
                 cosmology_name = bare.split("(", 1)[0].strip()
                 cosmology_recognized = True
@@ -1281,9 +1300,16 @@ def resolve_dL_prior(catalog, analysis, analyses, priors, dL_samples,
     if H0 is None:
         if parsed.cosmology_recognized is False:
             known = resolve_named_cosmology(parsed.cosmology_name)
+            written_out = "(" in (_balanced_arg(parsed.raw, "cosmology") or "")
             why = ("is a cosmology with radiation, which the (H0, Om0) a "
                    "store records cannot represent exactly"
-                   if known is not None else "is not one gwcat knows")
+                   if known is not None else
+                   "is written out as one the (H0, Om0) a store records "
+                   "cannot represent exactly: only a flat LambdaCDM with "
+                   "Tcmb0 = 0 and plain-number H0 and Om0 is read, not "
+                   "radiation, curvature or dark energy other than a "
+                   "cosmological constant"
+                   if written_out else "is not one gwcat knows")
             raise UnrecognisedCosmologyError(
                 f"{analysis}: analytic distance prior names cosmology "
                 f"{parsed.cosmology_name!r}, which {why}. Refusing to evaluate "
@@ -1783,7 +1809,11 @@ def resolve_spin_prior_full(analysis, analyses, priors, a1_samples,
 
     def _find(an):
         node = _node(an)
-        if not node:
+        # An aligned-spin group (chi_1/chi_2, no a_1/a_2) declares no
+        # isotropic magnitude prior, whatever tilt keys it also carries
+        # (GW230518_125908's NSBH labels add DeltaFunction(peak=0) tilts).
+        if not node or (("chi_1" in node or "chi_2" in node)
+                        and "a_1" not in node and "a_2" not in node):
             return None
         found = {k: node[k] for k in ("a_1", "a_2", "tilt_1", "tilt_2")
                  if k in node}

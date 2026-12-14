@@ -3063,6 +3063,12 @@ class CombinedSelectionSet:
                       strict: bool = True):
         """Write a combined selection file for darksirens.
 
+        Campaigns that share exposure -- the same injection file twice, or
+        two campaigns whose GPS ranges overlap -- raise
+        :class:`gwcat.export.selection_builder.OverlappingCampaignError`, as
+        in :func:`gwcat.export.build_selection_product`: each campaign adds
+        its own exposure, so shared time would be counted twice.
+
         Parameters
         ----------
         out_path : str
@@ -3092,6 +3098,11 @@ class CombinedSelectionSet:
         # Load all campaigns
         for s in self._sets:
             s._load()
+        # The same file twice, or two campaigns over the same GPS time, add
+        # the shared exposure twice; refused as the v2 builder refuses it.
+        # (Local import: selection_builder imports this module.)
+        from .export.selection_builder import _refuse_overlapping_campaigns
+        _refuse_overlapping_campaigns(self._sets)
 
         # Cosmology consistency check
         H0s = [s.H0 for s in self._sets]

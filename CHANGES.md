@@ -1,5 +1,70 @@
 # Changes
 
+## Review fixes (2026-12-12)
+
+A review of gwcat at 28eed85 on 2026-12-12 confirmed findings in ingest, the
+selection writers and the catalog layer; the ones fixed here are listed below.
+No production product changes: the production PE and selection exports take
+none of the changed paths, and their recipes give the same output.
+
+- **Ingest: an aligned-spin label that also declares tilts.** A label whose
+  analytic group declares `chi_1`/`chi_2` as bilby `AlignedSpin` and also
+  `tilt_1`/`tilt_2` (GW230518_125908's two NSBH LowSpin labels, with
+  `DeltaFunction(peak=0)` tilts) now gets its own `AlignedSpin` ceilings,
+  (0.5, 0.05) and (0.9, 0.05), with kind `aligned_spin`. It used to get
+  (0.99, 0.99) with kind `unrecognized`, recorded as `own_analytic`, and it
+  counted as a sibling a Mixed label could borrow from.
+- **Ingest: a cosmology written out in the distance prior.** A
+  `cosmology=...(H0=..., Om0=..., ...)` written out in the repr is read only
+  when it is a flat `LambdaCDM` with `Tcmb0 = 0` (`FlatLambdaCDM`, or
+  `LambdaCDM` with `Om0 + Ode0 = 1`), the same rule the named spelling
+  follows; otherwise `UnrecognisedCosmologyError`. Only `H0=` and `Om0=` used
+  to be read, so radiation, curvature or `w0 != -1` were evaluated as a flat,
+  radiation-free cosmology and recorded as declared. The 16 written-out rows
+  of the GWTC-4.1 releases (GW230518, GW230529: `Tcmb0=0.`,
+  `Ode0 = 1 - Om0`) are read as before.
+- **v1 combined selection writer: shared exposure.**
+  `CombinedSelectionSet.to_darksirens` (the `gwcat selection --injections A B`
+  command) now refuses the same injection file twice and two campaigns over
+  overlapping GPS time with `OverlappingCampaignError`, as
+  `build_selection_product` already did; it summed them, so the shared
+  exposure was counted twice (mu doubled there). A pair whose overlap cannot
+  be judged (no row times, no `gps_start`/`gps_end`) warns, as in the 2.0
+  builder.
+- **Catalog: an explicit `waveform_policy="preferred"` on a resolved view.**
+  "No policy requested" is now `waveform_policy=None` (the default of
+  `select`, `to_darksirens` and `build_pe_product`), not the string
+  `"preferred"`. An explicit `"preferred"` therefore re-chooses on a view under
+  `"all"` (one preferred set per event; it used to keep every set, so an
+  export wrote each event once per sample set) and is refused on a view a
+  different policy chose (it used to return that policy's sets silently).
+  Passing no policy behaves exactly as before, and the CLI, which always
+  starts from the unfiltered catalog, is unchanged. The gwcat2 validation
+  summary records the view's effective policy and approximant, as the file's
+  attrs do, instead of the keyword.
+- **Catalog: `n_events_missing_far` counts events the view keeps.** It
+  counted store rows without a FAR before the waveform policy chose, so an
+  event with three sample sets counted three times, and an event whose chosen
+  set then failed a per-set cut (`source_class`, `snr_min`, ...) was counted
+  although the view does not hold it (the validator then refused a valid
+  pair). Every count and name list is now of events; under
+  `allow_missing_far` it is taken after the policy and the per-set cuts. On a
+  store with one row per event the value is unchanged.
+- **v1 PE writer (`to_darksirens`): the 2.0 builder's two resampling
+  fixes.** `pe_cosmology_H0` / `pe_cosmology_Om0` are the first EXPORTED
+  event's cosmology; they were the first selected event's, which describes no
+  event in the file when that event is not exported (no rows, all above
+  `z_max`, too few samples with `replace=False`). A forced `replace=True` draw
+  is recorded (`resampled_with_replacement`,
+  `n_events_resampled_with_replacement`, `n_samples_available_per_event`, and
+  the warning); only an undersampled event was. `replace="auto"` exports, and
+  exports whose first selected event is exported, are unchanged.
+- **Catalog: `select(names=..., allowed_names=...)` is refused.** The two
+  are spellings of one filter, and when both were passed only
+  `allowed_names` was applied and recorded: the `names=` list was dropped
+  without a word. Passing both now raises `ValueError`; either alone, chained
+  calls and `event_list=` intersect as before.
+
 ## Review fixes (2026-10-20)
 
 A review of gwcat at 3ba1dbf on 2026-10-20 confirmed 144 findings. They were

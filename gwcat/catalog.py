@@ -802,7 +802,7 @@ class GWCatalog:
                sky_area_max=None, names=None, allowed_names=None,
                allowed_names_authoritative=True, source_class=None,
                event_list=None, allow_missing_far=False, require_far=False,
-               waveform_policy="preferred", approximant=None,
+               waveform_policy=None, approximant=None,
                sample_set_map=None, nrsur_q_rule=None,
                nrsur_q_rule_substitute=False,
                allow_unpaired_point_estimate_cuts=False):
@@ -842,10 +842,15 @@ class GWCatalog:
         Waveform / sample-set policy (PR 6)
         -----------------------------------
         waveform_policy : {"preferred", "mixed-first", "strict-approximant", \
-"all"}
+"all", "event-map"} or None
             Resolve which sample set represents each event AFTER the metadata
             cuts above.  Guarantees one sample set per event unless
-            ``"all"``.  ``"preferred"`` (default) uses the ``is_preferred`` /
+            ``"all"``.  ``None`` (default) asks for no policy of its own:
+            ``"preferred"`` on an unfiltered catalog, the view's own policy on
+            a view ``select()`` already returned.  An explicit policy
+            re-chooses on a view under ``"all"``, and is refused on a view a
+            different policy resolved when its events have other sample sets
+            in the store.  ``"preferred"`` uses the ``is_preferred`` /
             ``priority_rank`` meta columns; ``"mixed-first"`` prefers an
             ``is_mixed`` set; ``"strict-approximant"`` requires ``approximant``
             for every event (failing loudly otherwise); ``"all"`` keeps every
@@ -876,6 +881,13 @@ class GWCatalog:
         if require_far and allow_missing_far:
             raise ValueError(
                 "require_far and allow_missing_far are mutually exclusive")
+        if names is not None and allowed_names is not None:
+            # Only allowed_names used to be applied, and names= was dropped
+            # without a word (review 2026-12-12).
+            raise ValueError(
+                "select(): pass names= or allowed_names=, not both. They are "
+                "two spellings of one filter; to intersect two lists, chain "
+                "select() calls or pass the second as event_list=.")
 
         if z_max is not None:
             raise NotImplementedError(
@@ -1114,7 +1126,12 @@ class GWCatalog:
             # Events passing every other filter and in the current selection.
             candidates = m & in_scope
             missing_mask = candidates & ~fa
-            n_missing_far = int(missing_mask.sum())
+            # EVENTS, not store rows: an event holds one row per sample set
+            # (review 2026-12-12).  Under allow_missing the count is redone
+            # below, on the events the view keeps.
+            missing_names = sorted({str(n) for n in
+                                    self.names[missing_mask].tolist()})
+            n_missing_far = len(missing_names)
             below = np.zeros(len(self.names), dtype=bool)
             below[fa] = far[fa] <= far_max
             # The PE cut is inclusive while every injection mask is strict
@@ -1146,17 +1163,12 @@ class GWCatalog:
                     raise ValueError(
                         f"require_far=True but {n_missing_far} selected event(s) "
                         f"have no FAR (far_available=False): "
-                        f"{sorted(self.names[missing_mask].tolist())}. "
+                        f"{missing_names}. "
                         f"Pass allow_missing_far=True to keep them instead.")
                 m &= below
                 m_evt &= below
                 far_policy = "require"
             elif allow_missing_far:
-                if n_missing_far > 0:
-                    warnings.warn(
-                        f"allow_missing_far=True: keeping {n_missing_far} "
-                        f"event(s) with missing FAR through the far_max cut: "
-                        f"{sorted(self.names[missing_mask].tolist())}")
                 m &= (below | ~fa)
                 m_evt &= (below | ~fa)
                 far_policy = "allow_missing"
@@ -1166,7 +1178,7 @@ class GWCatalog:
                         f"far_max cut dropped {n_missing_far} event(s) with "
                         f"missing FAR (far_available=False); pass "
                         f"allow_missing_far=True to keep them or require_far=True "
-                        f"to fail loudly: {sorted(self.names[missing_mask].tolist())}")
+                        f"to fail loudly: {missing_names}")
                 m &= below
                 m_evt &= below
                 far_policy = "drop_missing"
@@ -1214,6 +1226,12 @@ class GWCatalog:
         sel = np.nonzero(cand)[0]
         from .waveform_policy import (resolve_policy, resolve_event_map,
                                       load_sample_set_map, WAVEFORM_POLICIES)
+        # None = no policy requested.  It used to be spelled "preferred", the
+        # most common explicit policy, so an explicit "preferred" on a view
+        # under "all" kept every sample set (review 2026-12-12).
+        inherit = waveform_policy is None
+        if inherit:
+            waveform_policy = "preferred"
         map_report = None
         map_digest = None
         if sample_set_map is not None and waveform_policy == "event-map":
@@ -1222,9 +1240,9 @@ class GWCatalog:
 
         # ── A chained view keeps the sample sets its policy chose ────────────
         # (review 2026-10-20).  The exporters re-select with their own default
-        # waveform_policy="preferred", and a second select() used to overwrite
-        # the view's policy with whatever it was passed: the rows stayed the
-        # ones the first policy chose, while the file recorded
+        # waveform_policy (then "preferred", now None), and a second select()
+        # used to overwrite the view's policy with whatever it was passed: the
+        # rows stayed the ones the first policy chose, while the file recorded
         # waveform_policy='preferred', an empty map hash, no substitutions and
         # reasons 'preferred:single_sample_set'.  Now a call that asks for no
         # policy of its own (or for the view's own) inherits the view's
@@ -1240,7 +1258,7 @@ class GWCatalog:
             or (sample_set_map is None and nrsur_q_rule is None)))
         view_resolved = (self._selection_reasons is not None) and well_formed
         view_policy = self._waveform_policy
-        default_call = (waveform_policy == "preferred" and approximant is None
+        default_call = (inherit and approximant is None
                         and sample_set_map is None and nrsur_q_rule is None
                         and not nrsur_q_rule_substitute)
         same_as_view = (
@@ -1328,6 +1346,22 @@ class GWCatalog:
             kept_names = self.names[kept] if kept.size else self.names[:0]
             homogeneous = bool(homogeneous) or (
                 len(set(kept_names.tolist())) == kept.size)
+
+        if far_policy == "allow_missing":
+            # The events this view KEEPS without a FAR, counted after the
+            # waveform policy chose and the per-sample-set cuts ran (review
+            # 2026-12-12): counting candidate rows before the policy counted an
+            # event once per sample set, and counted one whose chosen set a
+            # per-set cut then dropped.
+            fa_k = self._far_available_mask()[kept]
+            missing_names = sorted({str(n) for n in
+                                    self.names[kept[~fa_k]].tolist()})
+            n_missing_far = len(missing_names)
+            if n_missing_far:
+                warnings.warn(
+                    f"allow_missing_far=True: keeping {n_missing_far} "
+                    f"event(s) with missing FAR through the far_max cut: "
+                    f"{missing_names}")
 
         if snr_nan_rows is not None and snr_nan_rows.any():
             # Events the SNR cut dropped because the SNR of the set that
@@ -1600,7 +1634,7 @@ class GWCatalog:
                       allowed_names_authoritative=True,
                       source_class=None, event_list=None,
                       allow_missing_far=False, require_far=False,
-                      waveform_policy="preferred", approximant=None,
+                      waveform_policy=None, approximant=None,
                       sample_set_map=None, nrsur_q_rule=None,
                       nrsur_q_rule_substitute=False,
                       write_summary: bool = False,
@@ -1711,11 +1745,13 @@ class GWCatalog:
             HDF5 provenance attributes ``far_policy``, ``allow_missing_far``,
             ``require_far``, and ``n_events_missing_far``.
         waveform_policy : {"preferred", "mixed-first", "strict-approximant", \
-"all"}
+"all", "event-map"} or None
             Which sample set represents each event (PR 6).  Guarantees one
-            sample set per event unless ``"all"``.  Default ``"preferred"`` is a
-            no-op for single-sample-set stores, so existing exports are
-            unchanged.  ``"strict-approximant"`` fails loudly (naming the events)
+            sample set per event unless ``"all"``.  Default ``None``:
+            ``"preferred"`` on an unfiltered catalog, the exported view's own
+            policy on a ``select()``ed view (see :meth:`select`).
+            ``"preferred"`` is a no-op for single-sample-set stores, so
+            existing exports are unchanged.  ``"strict-approximant"`` fails loudly (naming the events)
             when ``approximant`` is unavailable for one.  See :meth:`select` and
             :mod:`gwcat.waveform_policy`.  The chosen policy, the per-event
             chosen ``sample_set_name`` / ``approximant`` arrays, and a
@@ -1826,9 +1862,10 @@ class GWCatalog:
         # cosmology=None  -> each event uses ITS OWN stored PE cosmology
         #                    (meta/dL_prior_H0, meta/dL_prior_Om0).
         # cosmology=(H0,Om0) -> that single override is applied to EVERY event.
-        # The first selected event's cosmology is kept as the scalar
-        # pe_cosmology_H0/Om0 for backward compatibility, but the authoritative
-        # record in per-event mode is the per-event array written to attrs.
+        # The first EXPORTED event's cosmology is kept as the scalar
+        # pe_cosmology_H0/Om0 for backward compatibility (set after the
+        # sampling loop), but the authoritative record in per-event mode is the
+        # per-event array written to attrs.
         sel_idx = np.asarray(sub._sel)
         have_cosmo_cols = ("dL_prior_H0" in sub.meta
                            and "dL_prior_Om0" in sub.meta)
@@ -1858,8 +1895,6 @@ class GWCatalog:
                     f"have no stored PE cosmology (dL_prior_H0/dL_prior_Om0 is "
                     f"NaN): {bad_names}. Pass an explicit cosmology=(H0, Om0) "
                     f"override to apply one cosmology to all events.")
-            pe_H0 = float(per_event_H0[0]) if sub.n_events else float("nan")
-            pe_Om0 = float(per_event_Om0[0]) if sub.n_events else float("nan")
 
         # Per-event cosmology objects, built once per unique (H0, Om0) pair.
         _cosmo_cache: dict = {}
@@ -2030,7 +2065,11 @@ class GWCatalog:
             # meant to flag the event as unusable.
             n_unique_per_event.append(int(np.unique(idx_orig).size))
             n_available_per_event.append(int(n_kept))
-            if rep and n_kept < nsamp:
+            # Every draw WITH replacement, not only an undersampled one: a
+            # forced replace=True bootstraps an event that has enough samples
+            # too, and its rows repeat just the same (review 2026-12-12; the
+            # 2.0 builder's Low 64).
+            if rep:
                 upsampled_events.append(str(sub.event_names[e]))
 
             m1 = per["mass_1"][e][idx_orig]
@@ -2103,6 +2142,12 @@ class GWCatalog:
         kept_Om0_arr = np.asarray(kept_Om0, dtype=float)
         cosmology_per_event_varies = bool(
             nobs > 1 and (np.ptp(kept_H0_arr) > 0 or np.ptp(kept_Om0_arr) > 0))
+        # The scalar PE cosmology (review 2026-12-12; the 2.0 builder's Medium
+        # 7): the first EXPORTED event's, not the first selected one's, which
+        # describes no event in the file when that event was not exported (no
+        # rows, all above z_max, too few samples with replace=False).
+        if cosmology is None:
+            pe_H0, pe_Om0 = float(kept_H0_arr[0]), float(kept_Om0_arr[0])
 
         # Apply the 1-D chi_eff prior to p_pe (Mode A default: "include").
         # In "exclude" mode the exported p_pe carries no chi_eff prior factor
@@ -2237,9 +2282,9 @@ class GWCatalog:
 
         if upsampled_events:
             warnings.warn(
-                f"{len(upsampled_events)} event(s) had fewer than nsamp="
-                f"{nsamp} samples and were bootstrapped WITH replacement, so "
-                f"their rows repeat: {upsampled_events[:5]}"
+                f"{len(upsampled_events)} event(s) were bootstrapped WITH "
+                f"replacement (fewer than nsamp={nsamp} samples, or "
+                f"replace=True), so their rows repeat: {upsampled_events[:5]}"
                 + (" ..." if len(upsampled_events) > 5 else "")
                 + ". Any per-event effective-sample-size computed from these "
                   "rows is overestimated by the duplication factor -- read "
@@ -2396,7 +2441,8 @@ class GWCatalog:
             # one-row-per-event.
             # The view's EFFECTIVE policy (review 2026-10-20), as the spec
             # attrs above already state it -- not this call's keyword, which
-            # is "preferred" for an export of an already-resolved view.
+            # is None (no policy requested) for an export of an
+            # already-resolved view.
             f.attrs["waveform_policy"] = str(sub._waveform_policy)
             f.attrs["approximant"] = ("" if sub._waveform_approximant is None
                                       else str(sub._waveform_approximant))
